@@ -351,6 +351,26 @@ async fn write_backup(
     Ok(())
 }
 
+/// Make the daily backup now, and copy the backups to the bucket.
+#[command("backup:run")]
+async fn run_backup(console: &mut Console) -> laravel::Result<()> {
+    if backup::folder().is_none() {
+        return Err(laravel::Error::msg(
+            "BACKUP_DIR is not set. The server has no folder for the backups.",
+        ));
+    }
+    backup::run_due().await?;
+    match backup::bucket()? {
+        Some(bucket) => {
+            let count = backup::copies(&bucket).await?.len();
+            console.info(format!("The backup of today is ready. Backups in the bucket: {count}."));
+        }
+        None => console.info("The backup of today is ready. Set BACKUP_S3_BUCKET for a copy outside this server."),
+    }
+
+    Ok(())
+}
+
 fn check_folder(path: &Path) -> laravel::Result<()> {
     let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty());
     match folder {

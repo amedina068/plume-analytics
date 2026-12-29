@@ -25,7 +25,7 @@ The screenshot shows the random data of `plume demo`.
 - It has a script of 2 KB, an HTTP API and an MCP server for AI agents.
 - It imports the history of Plausible and of Google Analytics 4.
 - It uses no cookies and does not store IP addresses.
-- The server uses approximately 17 MB of memory when it is idle. See [the server size](docs/benchmarks.md) for your traffic.
+- The server uses approximately 17 MB of memory when it is idle, and 8 MB for the country database. See [the server size](docs/benchmarks.md) for your traffic.
 
 ## Add the script to a site
 
@@ -140,8 +140,10 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `MAIL_MAILER`, `MAIL_FROM_ADDRESS` | The mailer and the sender of the emails. See [Email](#email). |
 | `BACKUP_DIR` | The folder of the daily backups. The default is `/data/backups`. An empty value stops the backups. |
 | `BACKUP_KEEP` | The number of daily backups. The default is 7. Each backup is a full, compressed copy of the database. |
+| `BACKUP_S3_BUCKET` | A bucket for a second copy of the backups. See [Backups](#backups). |
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
+| `GEOIP_DOWNLOAD` | The file of the country database that the server downloads. An empty value stops the download. See [Locations](#locations). |
 | `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
@@ -175,6 +177,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `import:file`, `import:google`, `export` | Move data. See [Import and export](#import-and-export-on-the-command-line). |
 | `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |
 | `backup <path>` | Write a copy of the database. See [Backups](#backups). |
+| `backup:run` | Make the daily backup now, and copy the backups to the bucket |
 | `demo` | Create the site `demo.example` with random visits |
 
 ## Move from Plausible
@@ -227,6 +230,8 @@ An administrator invites people on the page **People**. The page gives a link th
 | Viewer | Reads the reports of the selected sites |
 | Editor | Reads the reports, and changes the settings, the imports and the exports of the selected sites |
 | Administrator | Has all sites, and manages the people, the sites, the API keys and Search Console |
+
+A person who forgot the password selects **Forgot your password?** on the login page. The server sends a link that works one time, for 60 minutes. A restart of the server ends the link. If the server has no mailer, an administrator can invite the person again. The new link replaces the password and keeps the account.
 
 Each person can turn on the two-step login in the account page. Then the login asks for a code from an authenticator app.
 
@@ -303,9 +308,27 @@ CAUTION: You cannot undo this deletion. The backups keep the old data until the 
 
 The server writes a compressed copy of the database to `/data/backups` each day and keeps seven copies. To make a copy with no compression now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
 
-Copy the backups to another computer. Also copy `/data/app.key`. Without this key, Plume cannot read the stored key of Search Console.
+### A second copy in a bucket
 
-To restore a backup in Docker:
+The daily backups are on the same disk as the database. If you lose the disk, you lose both. For a second copy, give Plume a bucket of Amazon S3, Cloudflare R2, Backblaze B2 or another compatible service:
+
+| Variable | Content |
+|---|---|
+| `BACKUP_S3_BUCKET` | The name of the bucket. Use a private bucket. |
+| `BACKUP_S3_REGION` | The region. The default is `us-east-1`. |
+| `BACKUP_S3_ENDPOINT` | The address of the service, if it is not Amazon S3. For R2, use `https://<account>.r2.cloudflarestorage.com`. |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | The key. It must list, read, write and delete the files of the bucket. Without it, Plume uses `AWS_ACCESS_KEY_ID` or the IAM role of the server. |
+| `BACKUP_S3_PREFIX` | A folder in the bucket. If two servers use one bucket, give each server its own folder. |
+
+Then run `docker exec plume plume backup:run`. The command makes the backup of today and copies it to the bucket. After that, the server does it each day. The bucket keeps the same number of backups as the server. Plume does not change a backup that is already in the bucket.
+
+Keep a copy of `/data/app.key` in a safe place. Without this key, Plume cannot read the stored key of Search Console. Plume does not copy this file to the bucket, because the key protects data in the backups.
+
+### Restore a backup
+
+CAUTION: If you lost the server, restore the backup before the new server is seven days old. Each day, the oldest backup leaves the bucket.
+
+If the backup is only in the bucket, download the file and copy it to the server with `docker cp <file> plume:/data/backups/`. Then restore it in Docker:
 
 ```sh
 docker stop plume
@@ -338,7 +361,8 @@ claude mcp add --transport http plume https://stats.example.com/mcp --header "Au
 - As a result, Plume cannot follow a person across days or across sites.
 - The server stores only the path of a page. From the query string, it reads only the campaign tags.
 - The dashboard loads no fonts, scripts or images from another server.
-- All data stays in your SQLite file.
+- All data stays in your SQLite file. If you set a bucket for the backups, a copy of this file also goes there.
+- The server downloads the country database from DB-IP. This request has no data of a visitor.
 
 Do not put personal data in a page path or in the properties of an event. Plume stores these values as they are.
 
@@ -359,7 +383,11 @@ This section describes the software. It is not legal advice.
 
 ## Locations
 
-If the server is behind Cloudflare, Plume reads the country from the `CF-IPCountry` header. For regions and cities, download a database in the MaxMind format, for example DB-IP City Lite. Then set `GEOIP_DB` to its path. In Docker, save the file as `/data/geoip.mmdb`.
+At its first start, the server downloads the free country database of [DB-IP](https://db-ip.com) (4 MB) and replaces it each month. The lookup is local. Plume sends no address of a visitor to DB-IP. The database has the license [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the dashboard shows a link to DB-IP.
+
+- If the server is behind Cloudflare, the `CF-IPCountry` header has priority.
+- For regions and cities, download a database in the MaxMind format, for example DB-IP City Lite. In Docker, save the file as `/data/geoip.mmdb`. In other installations, set `GEOIP_DB` to its path. The server then downloads nothing.
+- To stop the download, set `GEOIP_DOWNLOAD` to an empty value.
 
 ## Limits
 

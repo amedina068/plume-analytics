@@ -11,6 +11,7 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use super::{sessions, site_settings};
+use crate::ingest::geo;
 use crate::models::site::{is_domain, normalize_domain};
 use crate::models::{Funnel, Note, Segment, Site, SitePolicy, User};
 use crate::{search, stats};
@@ -178,6 +179,7 @@ pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::
             is_new,
             can_edit,
             has_searches,
+            uses_db_ip => geo::uses_db_ip(),
             sites,
             app_url,
         },

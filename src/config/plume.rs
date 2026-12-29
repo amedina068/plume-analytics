@@ -13,6 +13,10 @@ pub struct Plume {
     #[env("GEOIP_DB")]
     pub geoip_db: Option<String>,
 
+    /// The file of the free country database of DB-IP. The server downloads it and replaces it each month.
+    #[env("GEOIP_DOWNLOAD")]
+    pub geoip_download: Option<String>,
+
     /// The folder for a daily copy of the database.
     #[env("BACKUP_DIR")]
     pub backup_dir: Option<String>,
@@ -20,6 +24,10 @@ pub struct Plume {
     /// The number of daily copies in `BACKUP_DIR`.
     #[env("BACKUP_KEEP")]
     pub backup_keep: Option<usize>,
+
+    /// The bucket for a second copy of the backups. `filesystems.rs` has its other variables.
+    #[env("BACKUP_S3_BUCKET")]
+    pub backup_bucket: Option<String>,
 
     /// The folder for uploaded files that wait for their import.
     #[env("IMPORT_DIR")]
@@ -30,6 +38,16 @@ pub struct Plume {
 }
 
 impl Plume {
+    /// The file that the server downloads. A file of the person in `GEOIP_DB` stops the download.
+    pub fn country_file(&self) -> Option<&str> {
+        let set = |path: &Option<String>| path.as_deref().is_some_and(|path| !path.is_empty());
+        if set(&self.geoip_db) || !set(&self.geoip_download) {
+            return None;
+        }
+
+        self.geoip_download.as_deref()
+    }
+
     pub fn proxies(&self) -> Vec<String> {
         let list = match self.trusted_proxies.as_deref() {
             Some(list) if !list.trim().is_empty() => list.to_owned(),

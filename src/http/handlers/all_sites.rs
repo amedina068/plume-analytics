@@ -6,6 +6,7 @@ use laravel::prelude::*;
 
 use super::reports::{self, Reader};
 use super::sites;
+use crate::ingest::geo;
 use crate::models::{Site, User};
 use crate::stats;
 
@@ -46,6 +47,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             is_new => false,
             can_edit => false,
             has_searches => false,
+            uses_db_ip => geo::uses_db_ip(),
             sites => domains,
             app_url => laravel::config().app.url.to_string(),
         },

@@ -1,10 +1,13 @@
 mod access;
+mod backups;
 mod console;
 mod data_control;
 mod ingest;
+mod locations;
 mod mail;
 mod manage;
 mod mcp;
+mod password_resets;
 mod people;
 mod reports;
 mod revenue;

@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Countries with no setup: the server downloads the free country database of DB-IP at its first start and replaces it each month. An empty `GEOIP_DOWNLOAD` stops the download.
+- "Forgot your password?" on the login page sends a link by email. The server needs SES or Resend for it.
+- A second copy of the daily backups in a bucket of Amazon S3, Cloudflare R2 or another compatible service. See [Backups](README.md#backups).
+- The command `backup:run` makes the daily backup now and copies it to the bucket.
+
+### Changed
+
+- If the server is behind Cloudflare and has a location database, the country of Cloudflare has priority.
+- The country database adds 8 MB to the memory of the server.
+
 ## [0.6.1] - 2026-12-29
 
 ### Fixed

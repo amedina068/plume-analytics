@@ -81,15 +81,17 @@ interface DimensionPanelProps extends PanelProps {
     title: string;
     tabs: [string, string][];
     className?: string;
+    footer?: ReactNode;
 }
 
 /** One card with one list for each tab. */
-export function DimensionPanel({ title, tabs, className, ...props }: DimensionPanelProps) {
+export function DimensionPanel({ title, tabs, className, footer, ...props }: DimensionPanelProps) {
     const [active, setActive] = useState(tabs[0][0]);
 
     return (
         <PanelFrame className={className} title={title} tabs={tabs} active={active} onChange={setActive}>
             <Breakdown key={active} {...props} dimension={active} />
+            {footer}
         </PanelFrame>
     );
 }

@@ -163,6 +163,7 @@ async fn a_command_adds_and_deletes_a_site(app: Application) -> laravel::Result<
     app.command("key:create agent").await.assert_successful();
     app.command("key:create agent").await.assert_failed();
     app.command("backup /missing/copy.sqlite").await.assert_failed();
+    app.command("backup:run").await.assert_failed();
 
     Ok(())
 }

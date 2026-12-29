@@ -6,8 +6,8 @@ use std::time::{Duration, SystemTime};
 use laravel::db;
 
 use crate::config::plume::Plume;
-use crate::ingest;
 use crate::models::{Site, User};
+use crate::{backup, ingest};
 
 pub enum Finding {
     Good(String),
@@ -35,9 +35,18 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
             Ok(()) => Good("The location database opens.".to_owned()),
             Err(error) => Problem(format!("The file of GEOIP_DB does not open: {error}.")),
         });
+    } else if let Some(path) = plume.country_file() {
+        findings.push(match ingest::geo::check(path) {
+            Ok(()) => Good("The country database of DB-IP opens.".to_owned()),
+            Err(_) if !Path::new(path).exists() => Warning(
+                "The country database is missing. The server downloads it from download.db-ip.com at its start."
+                    .to_owned(),
+            ),
+            Err(error) => Problem(format!("The country database does not open: {error}. Delete {path}.")),
+        });
     } else {
         findings.push(Warning(
-            "GEOIP_DB is not set. Without Cloudflare, visits have no country.".to_owned(),
+            "GEOIP_DB and GEOIP_DOWNLOAD are not set. Without Cloudflare, visits have no country.".to_owned(),
         ));
     }
 
@@ -54,6 +63,7 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
         Some(folder) if !folder.is_empty() => backups(Path::new(folder)),
         _ => Warning("BACKUP_DIR is not set. The server makes no daily backup.".to_owned()),
     });
+    findings.push(second_copy().await);
 
     if sites.is_empty() {
         findings.push(Warning(
@@ -107,6 +117,25 @@ fn backups(folder: &Path) -> Finding {
             "The folder {} has no backup. The server makes one each day.",
             folder.display()
         )),
+    }
+}
+
+/// A backup on the disk of the server does not help when the disk is lost.
+async fn second_copy() -> Finding {
+    let bucket = match backup::bucket() {
+        Ok(Some(bucket)) => bucket,
+        Ok(None) => {
+            return Warning("BACKUP_S3_BUCKET is not set. The backups are only on this server.".to_owned());
+        }
+        Err(error) => return Problem(format!("The settings of BACKUP_S3_BUCKET are not correct: {error}.")),
+    };
+
+    match backup::copies(&bucket).await {
+        Ok(copies) => match copies.last() {
+            Some(name) => Good(format!("The newest backup in the bucket is {name}.")),
+            None => Warning("The bucket has no backup. Run `backup:run` to make one now.".to_owned()),
+        },
+        Err(error) => Problem(format!("The bucket of BACKUP_S3_BUCKET does not answer: {error}.")),
     }
 }
 

@@ -34,6 +34,8 @@ interface Props {
     is_new: boolean;
     can_edit: boolean;
     has_searches: boolean;
+    /** The countries come from the database of DB-IP. Its license needs a link on this page. */
+    uses_db_ip: boolean;
     /** The sites that the person can open. A guest gets an empty list. */
     sites: string[];
     app_url: string;
@@ -54,6 +56,7 @@ function Dashboard({
     is_new,
     can_edit,
     has_searches,
+    uses_db_ip,
     sites,
     app_url,
 }: Props) {
@@ -151,6 +154,15 @@ function Dashboard({
                             ['region', 'Regions'],
                             ['city', 'Cities'],
                         ]}
+                        footer={
+                            uses_db_ip && (
+                                <p className="text-muted-foreground mt-3 text-xs">
+                                    <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">
+                                        IP Geolocation by DB-IP
+                                    </a>
+                                </p>
+                            )
+                        }
                         {...panel}
                     />
                     <DevicesPanel className="min-[84rem]:col-span-2" {...panel} />

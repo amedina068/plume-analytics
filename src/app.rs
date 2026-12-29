@@ -7,6 +7,7 @@ use tower_http::compression::CompressionLayer;
 use crate::config::plume::Plume;
 use crate::http::middleware::{HandleInertiaRequests, cache_assets, private_pages, second_step};
 use crate::import::queue;
+use crate::ingest::geo;
 use crate::models::User;
 use crate::stats::rollup;
 use crate::{alerts, backup, reports, retention, routes, sso};
@@ -36,6 +37,11 @@ pub fn configure() -> ApplicationBuilder {
             ticks
                 .every(1.hour(), backup::run_due)
                 .name("backups")
+                .when(|host| host.is_server());
+            ticks
+                .every(1.hour(), geo::run_due)
+                .name("country-database")
+                .immediately()
                 .when(|host| host.is_server());
             ticks
                 .every(1.minute(), rollup::run_due)

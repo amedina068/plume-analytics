@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::{
-    all_sites, api_keys, funnels, goals, invitations, notes, passwords, people, reports, search_console, segments,
-    sessions, setup, share_links, site_settings, sites, sso, transfers, two_factor_settings,
+    all_sites, api_keys, funnels, goals, invitations, notes, password_resets, passwords, people, reports,
+    search_console, segments, sessions, setup, share_links, site_settings, sites, sso, transfers, two_factor_settings,
 };
 use crate::http::middleware::{admin_only, can_edit_site, keep_form};
 
@@ -29,6 +29,10 @@ pub fn routes(route: &mut Router) {
         route
             .get("/auth/{provider}/callback", sso::store)
             .middleware(Throttle::per_minute(20).bucket("sso"));
+        route.get("/forgot-password", password_resets::create);
+        route
+            .post("/forgot-password", password_resets::store)
+            .middleware(Throttle::per_minute(5).bucket("forgot-password"));
         route.get("/setup", setup::create);
         route.post("/setup", setup::store);
     });
@@ -54,6 +58,10 @@ pub fn routes(route: &mut Router) {
     route.get("/share/{token}/current", share_links::current);
 
     // A link works with or without a session. The token is the permission.
+    route.get("/reset-password/{token}", password_resets::edit);
+    route
+        .post("/reset-password", password_resets::update)
+        .middleware(Throttle::per_minute(10).bucket("reset-password"));
     route.get("/invitations/{token}", invitations::show);
     route
         .post("/invitations/{token}", invitations::accept)

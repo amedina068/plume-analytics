@@ -20,6 +20,8 @@ export DATABASE_URL="${DATABASE_URL:-sqlite://$database?mode=rwc&journal_mode=wa
 if [ -z "${GEOIP_DB:-}" ] && [ -f /data/geoip.mmdb ]; then
     export GEOIP_DB=/data/geoip.mmdb
 fi
+# The server downloads the free country database of DB-IP to this file. An empty value stops the download.
+export GEOIP_DOWNLOAD="${GEOIP_DOWNLOAD-/data/dbip-country-lite.mmdb}"
 
 # The key encrypts the session cookies of the dashboard. Keep one key for the life of the volume.
 if [ -z "${APP_KEY:-}" ]; then

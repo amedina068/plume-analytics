@@ -1,4 +1,4 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Field } from '@/components/field';
 import { type Provider, ProviderButtons } from '@/components/provider-buttons';
@@ -15,7 +15,7 @@ interface Props {
 export default function Login({ providers, only_providers }: Props) {
     const [expired] = useState(sessionExpired);
     const [withPassword, setWithPassword] = useState(!only_providers || providers.length === 0);
-    const { refused } = usePage().flash;
+    const { refused, notice } = usePage().flash;
 
     return (
         <main className="flex min-h-screen items-center justify-center p-4">
@@ -25,9 +25,14 @@ export default function Login({ providers, only_providers }: Props) {
                     <>
                         <Logo />
                         <h1 className="text-xl font-semibold">Log in</h1>
-                        {expired && (
+                        {expired && typeof notice !== 'string' && (
                             <p role="status" className="bg-accent rounded-md px-3 py-2 text-sm">
                                 Your session ended. Log in to continue.
+                            </p>
+                        )}
+                        {typeof notice === 'string' && (
+                            <p role="status" className="bg-accent rounded-md px-3 py-2 text-sm">
+                                {notice}
                             </p>
                         )}
                         {typeof refused === 'string' && (
@@ -65,6 +70,9 @@ export default function Login({ providers, only_providers }: Props) {
                                 />
                                 <Button type="submit" pending={processing}>
                                     Log in
+                                </Button>
+                                <Button asChild variant="ghost">
+                                    <Link href="/forgot-password">Forgot your password?</Link>
                                 </Button>
                             </>
                         )}
