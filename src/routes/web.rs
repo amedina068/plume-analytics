@@ -9,7 +9,7 @@ use crate::http::handlers::{
     all_sites, api_keys, funnels, goals, invitations, notes, passwords, people, reports, search_console, segments,
     sessions, setup, share_links, site_settings, sites, sso, transfers, two_factor_settings,
 };
-use crate::http::middleware::{admin_only, can_edit_site};
+use crate::http::middleware::{admin_only, can_edit_site, keep_form};
 
 /// A filter on a year of a large site reads each visit.
 pub const REPORT_TIME: Duration = Duration::from_secs(120);
@@ -59,7 +59,7 @@ pub fn routes(route: &mut Router) {
         .post("/invitations/{token}", invitations::accept)
         .middleware(Throttle::per_minute(10));
 
-    route.middleware(Authenticate).group(|route| {
+    route.middleware(keep_form).middleware(Authenticate).group(|route| {
         route.get("/", sites::index);
         route.get("/sites", sites::names);
         route.get("/all", all_sites::show);

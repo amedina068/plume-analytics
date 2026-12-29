@@ -5,6 +5,7 @@ import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 
+import { BackCloses } from '@/components/ui/back-closes';
 import { Button } from '@/components/ui/button';
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -34,21 +35,6 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
             {...props}
         />
     );
-}
-
-/** The Back gesture of Android closes the dialog, and does not leave the page. */
-function BackCloses() {
-    const button = React.useRef<HTMLButtonElement>(null);
-
-    React.useEffect(() => {
-        if (!('CloseWatcher' in window)) return;
-        const Watcher = window.CloseWatcher as new () => { onclose: (() => void) | null; destroy: () => void };
-        const watcher = new Watcher();
-        watcher.onclose = () => button.current?.click();
-        return () => watcher.destroy();
-    }, []);
-
-    return <DialogPrimitive.Close ref={button} hidden tabIndex={-1} />;
 }
 
 function DialogContent({

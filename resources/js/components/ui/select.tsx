@@ -3,6 +3,8 @@ import { cn } from 'cn';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 
+import { BackCloses } from '@/components/ui/back-closes';
+
 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
     return <SelectPrimitive.Root data-slot="select" {...props} />;
 }
@@ -73,6 +75,7 @@ function SelectContent({
                     {children}
                 </SelectPrimitive.Viewport>
                 <SelectScrollDownButton />
+                <BackCloses />
             </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
     );

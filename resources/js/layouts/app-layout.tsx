@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDown, CircleHelp, CircleUser, Globe, LogOut, Search, Settings, Users } from 'lucide-react';
 import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { SessionEnded } from '@/components/session-ended';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -141,6 +142,7 @@ export default function AppLayout({ children, rail, bare }: Props) {
                     <CommandMenu onClose={() => setCommand(false)} />
                 </Suspense>
             )}
+            <SessionEnded />
             <Toaster />
         </div>
     );

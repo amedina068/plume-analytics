@@ -45,6 +45,29 @@ async fn a_user_can_log_in(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn a_form_after_the_end_of_the_session_does_not_open_the_login_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let site = Site::factory().create().await?;
+    let goals = format!("/sites/{}/goals", site.domain);
+    let goal = json!({ "path": "/thanks" });
+
+    app.post(&goals)
+        .header("X-Inertia", "true")
+        .json(&goal)
+        .await
+        .assert_unauthorized();
+    app.post(&goals).form(&goal).await.assert_redirect_to("/login");
+    app.post(&goals)
+        .header("X-Inertia", "true")
+        .json(&goal)
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_dashboard_session_stores_no_ip_address(_app: Application) -> laravel::Result<()> {
     for payload in ["first", "second"] {
         laravel::db::query!(

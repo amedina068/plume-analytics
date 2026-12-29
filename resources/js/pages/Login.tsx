@@ -27,7 +27,7 @@ export default function Login({ providers, only_providers }: Props) {
                         <h1 className="text-xl font-semibold">Log in</h1>
                         {expired && (
                             <p role="status" className="bg-accent rounded-md px-3 py-2 text-sm">
-                                Your session ended. The server did not save your last change.
+                                Your session ended. Log in to continue.
                             </p>
                         )}
                         {typeof refused === 'string' && (

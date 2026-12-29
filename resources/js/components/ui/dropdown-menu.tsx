@@ -3,6 +3,8 @@ import { cn } from 'cn';
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 
+import { BackCloses } from '@/components/ui/back-closes';
+
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
     return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
@@ -17,6 +19,7 @@ function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownM
 
 function DropdownMenuContent({
     className,
+    children,
     sideOffset = 4,
     ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
@@ -30,7 +33,10 @@ function DropdownMenuContent({
                     className,
                 )}
                 {...props}
-            />
+            >
+                {children}
+                <BackCloses />
+            </DropdownMenuPrimitive.Content>
         </DropdownMenuPrimitive.Portal>
     );
 }

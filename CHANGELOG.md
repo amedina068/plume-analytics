@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- If the session ends while you write in a form, the page stays open and keeps your text. Log in on a new page, then send the form again.
+- On Android, the Back button closes an open menu or list. Before, it left the page.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

@@ -1,5 +1,5 @@
 use laravel::auth::Authenticated;
-use laravel::http::{HeaderValue, Next, Request, Response, middleware};
+use laravel::http::{HeaderValue, Method, Next, Request, Response, middleware};
 use laravel::prelude::*;
 
 use crate::http::handlers::{api_keys, stats_api};
@@ -21,6 +21,18 @@ pub async fn second_step(request: Request, next: Next) -> laravel::Result<Respon
         && two_factor::is_missing(&user).await?
     {
         return Ok(redirect!(api_keys::index).into_response());
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// A person sent a form after the session ended. A redirect to the login page loses the text of the form.
+/// The dashboard stays on the page and shows a message for this answer.
+#[middleware]
+pub async fn keep_form(request: Request, next: Next) -> laravel::Result<Response> {
+    let is_form = request.header("x-inertia").is_some() && request.method() != Method::GET;
+    if is_form && !request.authenticated().await? {
+        return Ok((StatusCode::UNAUTHORIZED, "Your session ended.").into_response());
     }
 
     Ok(next.run(request).await)
