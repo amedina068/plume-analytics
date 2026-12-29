@@ -2,7 +2,6 @@ use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
 use super::sites;
@@ -35,15 +34,10 @@ pub async fn create() -> Page {
 
 pub async fn store(auth: Auth<User>, request: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let session = request.request().session()?.clone();
-    let attempts = format!("login:{}|{}", request.email, request.request().ip_network());
-    if let Err(error) = rate_limit::attempt(&attempts, Limit::per_minute(5)).await? {
-        let seconds = error.retry_after().as_secs().max(1);
-        invalid!(email => format!("Too many login attempts. Try again in {seconds} seconds."));
-    }
+    // `validate` permits five attempts in one minute for each email and client network.
     let Some(user) = auth.validate(&request.email, &request.password).await? else {
         invalid!(email => "The email or the password is wrong.");
     };
-    rate_limit::clear(&attempts).await?;
 
     if sso::is_required(user.role) {
         invalid!(email => "This server has no password login. Use the button of your organization.");

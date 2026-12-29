@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Plume uses Laravel for Rust 0.7.0. The framework now counts the wrong passwords. The limit is the same: five attempts in one minute for each email and network.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

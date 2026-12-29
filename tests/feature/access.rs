@@ -45,6 +45,35 @@ async fn a_user_can_log_in(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn the_sixth_wrong_password_must_wait(app: Application) -> laravel::Result<()> {
+    // The limit gives attempts back with time, and a password check is slow on a busy computer.
+    app.freeze_time();
+    let user = User::factory().create().await?;
+    let login = async |email: &str, password: &str| {
+        app.post("/login")
+            .from("/login")
+            .form(json!({ "email": email, "password": password }))
+            .await
+    };
+
+    for _ in 0..5 {
+        login(&user.email, "wrong").await.assert_invalid(&["email"]);
+    }
+    // The page shows the time to wait, so the answer must go back to the form.
+    let limited = login(&user.email, "password").await;
+    limited.assert_redirect_to("/login");
+    app.get("/login")
+        .with_cookies_from(&limited)
+        .await
+        .assert_see_html("Too many login attempts.");
+
+    let other = User::factory().create().await?;
+    login(&other.email, "password").await.assert_redirect_to("/");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_form_after_the_end_of_the_session_does_not_open_the_login_page(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let site = Site::factory().create().await?;
