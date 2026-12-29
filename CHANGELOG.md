@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
 ### Added
 
 - Countries with no setup: the server downloads the free country database of DB-IP at its first start and replaces it each month. An empty `GEOIP_DOWNLOAD` stops the download.
@@ -174,7 +176,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/amedina068/plume-analytics/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/amedina068/plume-analytics/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/amedina068/plume-analytics/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/amedina068/plume-analytics/compare/v0.4.0...v0.5.0
