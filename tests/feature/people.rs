@@ -246,6 +246,8 @@ async fn a_new_password_ends_the_open_link(app: Application) -> laravel::Result<
 
 #[laravel::test]
 async fn one_client_cannot_try_many_accounts(app: Application) -> laravel::Result<()> {
+    // The limit gives attempts back with time, and a password check is slow on a busy computer.
+    app.freeze_time();
     let attempt = async |index: usize| {
         app.post("/login")
             .form(json!({ "email": format!("user{index}@example.com"), "password": "wrong-password" }))
