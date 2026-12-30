@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 
-use crate::ingest::exclude;
+use crate::ingest::{exclude, rejected};
 use crate::models::site::is_currency;
 use crate::models::{Funnel, Goal, Segment, ShareLink, Site};
 use crate::reports;
@@ -30,6 +30,7 @@ pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
         .order_by(ShareLink::name.asc())
         .get()
         .await?;
+    let rejected = rejected::of_site(&site).await?;
     let config = laravel::config();
     let app_url = config.app.url.to_string();
     let sends_email = config.mail.default != "log";
@@ -38,7 +39,7 @@ pub async fn edit(site: Site, request: Request) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "Sites/Settings",
-        props! { site, goals, funnels, segments, links, app_url, sends_email, my_address },
+        props! { site, goals, funnels, segments, links, rejected, app_url, sends_email, my_address },
     ))
 }
 

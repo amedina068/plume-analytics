@@ -1,6 +1,8 @@
 pub mod all_sites;
 pub mod api_keys;
+pub mod dashboard_views;
 pub mod events;
+pub mod favicons;
 pub mod funnels;
 pub mod goals;
 pub mod invitations;

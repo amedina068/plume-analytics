@@ -101,6 +101,8 @@ To ignore your own visits on a site, run `localStorage.plume_ignore = 'true'` in
 
 If an event does not show, open the network tab of the browser. The header `x-plume-drop-reason` of the answer tells you why.
 
+The settings of a site show the number of rejected events for each reason. An administrator also sees the domains that send events, but that are not in Plume. These numbers are below the list of the sites. Plume keeps them for 30 days, with no address and no browser name.
+
 ## Install the server
 
 On a Linux server with Docker, point the domain to the server. Then run this command:
@@ -127,7 +129,7 @@ Version 0.1.0 had the name Birdhide. Run the new install command with the same o
 
 If you use `docker run` or Compose, keep the old volume, for example `-v birdhide:/data`. Use the new image, and remove the old container first.
 
-The database file of an old volume keeps the name `birdhide.sqlite`. If you restore a backup in this volume, use this name.
+The database file of an old volume keeps the name `birdhide.sqlite`.
 
 The script `birdhide.js` does not exist. Change the script tag to `plume.js`. The command `birdhide` continues to work.
 
@@ -144,6 +146,7 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
 | `GEOIP_DOWNLOAD` | The file of the country database that the server downloads. An empty value stops the download. See [Locations](#locations). |
+| `UPDATE_CHECK` | The server asks GitHub for the newest version of Plume, and an administrator sees it in the menu. The request has no data of your visitors or of your server. The value `false` stops it. |
 | `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
@@ -178,6 +181,7 @@ Run a command in the container, for example `docker exec plume plume site:add ex
 | `totals:build` | Build the daily and monthly totals now. The server also builds them in the background. |
 | `backup <path>` | Write a copy of the database. See [Backups](#backups). |
 | `backup:run` | Make the daily backup now, and copy the backups to the bucket |
+| `backup:restore <name>` | Examine a backup and prepare it to replace the database. Without a name, print the names of the backups. See [Restore a backup](#restore-a-backup). |
 | `demo` | Create the site `demo.example` with random visits |
 
 ## Move from Plausible
@@ -328,16 +332,39 @@ Keep a copy of `/data/app.key` in a safe place. Without this key, Plume cannot r
 
 CAUTION: If you lost the server, restore the backup before the new server is seven days old. Each day, the oldest backup leaves the bucket.
 
-If the backup is only in the bucket, download the file and copy it to the server with `docker cp <file> plume:/data/backups/`. Then restore it in Docker:
+1. Print the names of the backups on the server and in the bucket:
+
+   ```sh
+   docker exec plume plume backup:restore
+   ```
+
+2. Prepare one of them:
+
+   ```sh
+   docker exec plume plume backup:restore plume-2026-01-31.sqlite.gz
+   ```
+
+   The command downloads the backup if it is only in the bucket. Then it looks for damage, and prints the number of sites and the time of the last visit. The database does not change yet.
+
+3. Restart the server to use the backup:
+
+   ```sh
+   docker restart plume
+   ```
+
+The server keeps the old database in `/data`, with the name `plume.sqlite.before-` and the time. If you do not need the old data, delete this file. The disk must have space for the two databases.
+
+For a file from another computer, copy it to the server with `docker cp <file> plume:/data/`. Then use its path as the name.
+
+If the container does not start, stop it. Then prepare a backup of the volume with a new container:
 
 ```sh
 docker stop plume
-docker run --rm --volumes-from plume --entrypoint sh ghcr.io/amedina068/plume-analytics -c \
-  'cd /data && rm -f plume.sqlite-wal plume.sqlite-shm && gunzip -c backups/plume-2026-01-31.sqlite.gz > plume.sqlite'
+docker run --rm --volumes-from plume ghcr.io/amedina068/plume-analytics plume backup:restore plume-2026-01-31.sqlite.gz
 docker start plume
 ```
 
-CAUTION: This command replaces the current database. If you need the current data, make a backup first.
+Without Docker, stop the server after the command. Then move the file `<database>.restore` to the path of the database, and delete the files that end in `-wal` and `-shm`.
 
 ## API
 
@@ -363,6 +390,8 @@ claude mcp add --transport http plume https://stats.example.com/mcp --header "Au
 - The dashboard loads no fonts, scripts or images from another server.
 - All data stays in your SQLite file. If you set a bucket for the backups, a copy of this file also goes there.
 - The server downloads the country database from DB-IP. This request has no data of a visitor.
+- The server gets the icon of each site from the site itself. No other service learns the names of your sites.
+- The dashboard remembers your last view in your account on the server, not in the browser.
 
 Do not put personal data in a page path or in the properties of an event. Plume stores these values as they are.
 
@@ -378,7 +407,8 @@ This section describes the software. It is not legal advice.
 - Weekly and monthly reports by email, and alerts for a traffic spike or a traffic drop
 - Search terms from Google Search Console
 - People with roles, and access to selected sites
-- Daily backups
+- Daily backups, and one command to restore them
+- The number of rejected events, with the reason
 - Bot filter
 
 ## Locations

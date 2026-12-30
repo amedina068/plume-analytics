@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 use super::stats_api::{scope, site_list};
 use crate::models::Site;
 use crate::models::api_key::Scope;
-use crate::search;
 use crate::stats::{
     self,
     query::{self, Body},
 };
+use crate::{search, updates};
 
 const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS: &str = "Plume is a web analytics server. Call list-sites first. Then call query-stats with the \
@@ -41,7 +41,7 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
             json!({
                 "protocolVersion": VERSIONS.iter().find(|known| **known == version).unwrap_or(&VERSIONS[0]),
                 "capabilities": { "tools": { "listChanged": false } },
-                "serverInfo": { "name": "plume", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": "plume", "version": updates::VERSION },
                 "instructions": INSTRUCTIONS,
             })
         }

@@ -26,6 +26,7 @@ import {
     Target,
     Volume2,
 } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 const files = import.meta.glob<string>('../../../icons/*.svg', {
@@ -138,6 +139,27 @@ export function Mark({ dimension, value }: { dimension: string; value: string })
         <span className={cn(TILE, 'bg-tint text-tint-foreground')} aria-hidden>
             <Icon className="size-3.5" />
         </span>
+    );
+}
+
+/** The icon of a site in Plume. The server keeps a copy of it. Before it loads, and without an icon, a letter shows. */
+export function SiteIcon({ domain, className }: { domain: string; className?: string }) {
+    const [loaded, setLoaded] = useState(false);
+
+    return (
+        <>
+            {!loaded && <Monogram name={domain} className={className} />}
+            <span className={cn(TILE, 'bg-white ring-1 ring-black/10', className, !loaded && 'hidden')} aria-hidden>
+                <img
+                    src={`/sites/${domain}/icon`}
+                    alt=""
+                    width={16}
+                    height={16}
+                    onLoad={() => setLoaded(true)}
+                    className="size-4 object-contain"
+                />
+            </span>
+        </>
     );
 }
 

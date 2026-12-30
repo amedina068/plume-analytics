@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests an image with install.sh: a new install, the setup page, the script, one event, and an update that keeps the data.
+# Tests an image with install.sh: a new install, the setup page, the script, one event, an update that keeps the data, and
+# the restore of a backup.
 # Usage: scripts/test-image.sh <image>
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,3 +48,21 @@ expect "the MCP server needs a key" "$(status -X POST -d '{}' "$base/mcp")" 401
 install >/dev/null
 expect "an update keeps the data and the key" "$(visitors)" '{"visitors":1}'
 expect "the old container is gone" "$(docker ps -aq --filter "name=$name-old" | wc -l)" 0
+
+sites() {
+    docker exec "$name" plume site:list | cut -f1 | paste -sd ' '
+}
+docker exec "$name" plume backup:run >/dev/null
+backup="$(docker exec "$name" plume backup:restore | sed -n 's/\tserver$//p')"
+docker exec "$name" plume site:add later.example >/dev/null
+docker exec "$name" plume backup:restore "$backup" >/dev/null
+expect "a prepared backup does not change the database" "$(sites)" "example.com later.example"
+docker restart "$name" >/dev/null
+for _ in $(seq 60); do
+    [[ "$(status "$base/up")" == 200 ]] && break
+    sleep 1
+done
+expect "the restart uses the backup" "$(sites)" "example.com"
+expect "the restored visit is there" "$(visitors)" '{"visitors":1}'
+expect "the old database stays" "$(docker exec "$name" sh -c 'ls /data | grep -c "before-.*[0-9]$"')" 1
+expect "the prepared file is gone" "$(docker exec "$name" sh -c 'ls /data | grep -c "restore" || true')" 0

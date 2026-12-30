@@ -23,6 +23,9 @@ fi
 # The server downloads the free country database of DB-IP to this file. An empty value stops the download.
 export GEOIP_DOWNLOAD="${GEOIP_DOWNLOAD-/data/dbip-country-lite.mmdb}"
 
+# The server asks GitHub for the newest version of Plume. The value `false` stops this request.
+export UPDATE_CHECK="${UPDATE_CHECK:-true}"
+
 # The key encrypts the session cookies of the dashboard. Keep one key for the life of the volume.
 if [ -z "${APP_KEY:-}" ]; then
     if [ ! -s /data/app.key ]; then
@@ -34,6 +37,20 @@ fi
 
 if [ "${1:-}" != start ]; then
     exec ./plume "$@"
+fi
+
+# `plume backup:restore` examined this file. No server runs now, so the file can replace the database.
+file="${DATABASE_URL#sqlite://}"
+file="${file%%\?*}"
+if [ -f "$file.restore" ]; then
+    old="$file.before-$(date -u +%Y%m%d-%H%M%S)"
+    for end in -wal -shm ""; do
+        if [ -f "$file$end" ]; then
+            mv "$file$end" "$old$end"
+        fi
+    done
+    mv "$file.restore" "$file"
+    echo "The backup is now the database. The old database is $old."
 fi
 
 ./plume migrate --force

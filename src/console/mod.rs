@@ -1,9 +1,12 @@
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use laravel::config::filesystems::LocalDisk;
 use laravel::console::{Console, command};
 use laravel::mail;
 use laravel::model::{create, update};
+use laravel::storage;
 use laravel::stream::TryStreamExt;
 use laravel::time::tz::TimeZone;
 
@@ -16,7 +19,7 @@ use crate::models::site::{is_domain, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Goal, Site, User, api_key};
 use crate::stats::rollup;
-use crate::{backup, demo, export, reports, two_factor};
+use crate::{backup, demo, export, reports, restore, two_factor};
 
 /// Print the URL of the page that creates the first user.
 #[command("setup:url")]
@@ -367,6 +370,54 @@ async fn run_backup(console: &mut Console) -> laravel::Result<()> {
         }
         None => console.info("The backup of today is ready. Set BACKUP_S3_BUCKET for a copy outside this server."),
     }
+
+    Ok(())
+}
+
+/// Prepare a backup to replace the database. The next start of the server uses it.
+#[command("backup:restore")]
+async fn restore_backup(
+    /// The name of a backup, or the path of a file. If you omit it, the command prints the names of the backups.
+    name: Option<String>,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let Some(name) = name else {
+        return list_backups(console).await;
+    };
+    let database = restore::database().ok_or_else(|| laravel::Error::msg("DATABASE_URL has no file."))?;
+    let summary = restore::run(&name, &database).await?;
+
+    let last = summary.last_visit.map_or_else(
+        || "It has no visits".to_owned(),
+        |at| format!("Its last visit is from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
+    );
+    console.info(format!("The backup has no damage. Sites: {}. {last}.", summary.sites));
+    console.line("The database did not change yet. To use the backup, restart the server: docker restart plume");
+    console.line(format!(
+        "If you do not want to use it, delete {}.",
+        restore::prepared(&database).display()
+    ));
+
+    Ok(())
+}
+
+async fn list_backups(console: &mut Console) -> laravel::Result<()> {
+    let here = match backup::folder() {
+        Some(folder) if Path::new(&folder).is_dir() => backup::copies(&storage::build(LocalDisk::new(folder))?).await?,
+        _ => BTreeSet::new(),
+    };
+    let there = match backup::bucket()? {
+        Some(bucket) => backup::copies(&bucket).await?,
+        None => BTreeSet::new(),
+    };
+    if here.is_empty() && there.is_empty() {
+        return Err(laravel::Error::msg("There is no backup. Give the path of a file."));
+    }
+    for name in here.union(&there) {
+        let place = if here.contains(name) { "server" } else { "bucket" };
+        console.line(format!("{name}\t{place}"));
+    }
+    console.info("To prepare one of these backups, run backup:restore with its name.");
 
     Ok(())
 }

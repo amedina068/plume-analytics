@@ -237,12 +237,12 @@ function Legend({ report, timezone }: { report: Report | null; timezone: string 
         <ul className="text-muted-foreground flex flex-wrap gap-x-4 text-xs">
             {now && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-chart size-2.5 rounded-[2px]" aria-hidden /> {now}
+                    <i className="bg-chart h-0.5 w-4 rounded-full" aria-hidden /> {now}
                 </li>
             )}
             {before && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-before border-input border size-2.5 rounded-[2px]" aria-hidden /> {before}
+                    <i className="bg-before h-0.5 w-4 rounded-full" aria-hidden /> {before}
                 </li>
             )}
             {now && <li>{timezone}</li>}

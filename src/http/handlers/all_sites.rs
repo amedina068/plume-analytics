@@ -5,7 +5,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
 use super::reports::{self, Reader};
-use super::sites;
+use super::{dashboard_views, sites};
 use crate::ingest::geo;
 use crate::models::{Site, User};
 use crate::stats;
@@ -44,7 +44,9 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             segments => none,
             notes => none,
             has_data,
+            has_visits => true,
             is_new => false,
+            last_view => dashboard_views::of(&user),
             can_edit => false,
             has_searches => false,
             uses_db_ip => geo::uses_db_ip(),

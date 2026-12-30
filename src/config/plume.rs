@@ -33,6 +33,14 @@ pub struct Plume {
     #[env("IMPORT_DIR")]
     pub import_dir: Option<String>,
 
+    /// The server asks GitHub for the newest version of Plume. `docker/plume` turns it on.
+    #[env("UPDATE_CHECK", default = false)]
+    pub update_check: bool,
+
+    /// The framework opens this database. `restore.rs` needs its path.
+    #[env("DATABASE_URL")]
+    pub database_url: Option<String>,
+
     #[env("TRUSTED_PROXIES")]
     pub trusted_proxies: Option<String>,
 }

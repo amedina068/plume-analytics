@@ -33,6 +33,7 @@ pub fn configure() -> ApplicationBuilder {
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),
             ("TRUSTED_PROXIES", ""),
+            ("UPDATE_CHECK", "false"),
         ])
         .refresh_database()
 }

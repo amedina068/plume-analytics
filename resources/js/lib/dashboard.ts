@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
-import type { Filter, Operator, Query } from './stats';
+import { useEffect, useRef, useState } from 'react';
+import { csrfToken, type Filter, type Operator, type Query } from './stats';
 
 export interface Site {
     domain: string;
@@ -101,9 +101,22 @@ const DEFAULTS: View = {
 
 const TEXT_KEYS = ['period', 'from', 'to', 'comparison', 'metric', 'interval'] as const;
 
-function readView(period: string): View {
+/** The server leaves out an empty interval. */
+export type SavedView = Pick<View, 'period' | 'comparison' | 'metric'> & Partial<Pick<View, 'interval'>>;
+
+interface Start {
+    /** The first visit of the site was today. The other periods have no data yet. */
+    isNew: boolean;
+    /** The view that the person used last, on any site. */
+    saved: SavedView | null;
+}
+
+function readView({ isNew, saved }: Start): View {
     const params = new URLSearchParams(window.location.search);
-    const view = { ...DEFAULTS, period };
+    const period = isNew ? 'today' : DEFAULTS.period;
+    // An address with parameters is a complete view. It must look the same for each person who opens it.
+    const own = params.size === 0 && saved;
+    const view = { ...DEFAULTS, ...own, ...((isNew || !own) && { period, interval: '' }) };
     for (const key of TEXT_KEYS) view[key] = params.get(key) ?? view[key];
     // A shared or edited address can have a period that does not exist.
     const day = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text));
@@ -123,31 +136,60 @@ function readView(period: string): View {
     return view;
 }
 
+function addressOf(view: View) {
+    const params = new URLSearchParams();
+    // The period is always there, because an address with no parameters opens the last view of the person.
+    for (const key of TEXT_KEYS) if (key === 'period' || view[key] !== DEFAULTS[key]) params.set(key, view[key]);
+    for (const filter of view.filters) params.append('f', JSON.stringify(filter));
+    return `${window.location.pathname}?${params.toString()}`;
+}
+
+/** The part of a view that is still useful on another day and on another site. */
+function savedPart(view: View, last: SavedView | null): SavedView {
+    const { comparison, metric } = view;
+    // Fixed dates and the last 30 minutes are not useful the next day.
+    const { period, interval } = ['custom', 'realtime'].includes(view.period) ? (last ?? DEFAULTS) : view;
+    return { period, comparison, metric, interval };
+}
+
 /**
  * The state of the dashboard is in the URL, so a bookmark or a shared link opens the same view. A change of the period
- * or of the filters adds an entry to the history, so the Back button goes to the previous view.
+ * or of the filters adds an entry to the history, so the Back button goes to the previous view. The server keeps the
+ * last view of a person, because this project does not use the storage of the browser.
  */
-export function useView(period: string) {
-    const [view, setView] = useState(() => readView(period));
+export function useView({ isNew, saved, canSave }: Start & { canSave: boolean }) {
+    const [view, setView] = useState(() => readView({ isNew, saved }));
+    const last = useRef(saved);
+
+    // The address must have the view, because another person who opens it has another last view.
+    useEffect(() => {
+        if (window.location.search || !saved) return;
+        router.replace({ url: addressOf(readView({ isNew, saved })), preserveState: true, preserveScroll: true });
+    }, [isNew, saved]);
 
     useEffect(() => {
-        const restore = () => setView(readView(period));
+        const restore = () => setView(readView({ isNew, saved }));
         window.addEventListener('popstate', restore);
         return () => window.removeEventListener('popstate', restore);
-    }, [period]);
+    }, [isNew, saved]);
 
     function change(change: Partial<View>) {
         const next = { ...view, ...change };
-        const params = new URLSearchParams();
-        const defaults = { ...DEFAULTS, period };
-        for (const key of TEXT_KEYS) if (next[key] !== defaults[key]) params.set(key, next[key]);
-        for (const filter of next.filters) params.append('f', JSON.stringify(filter));
-        const search = params.toString();
-        const url = search ? `${window.location.pathname}?${search}` : window.location.pathname;
-        const visit = { url, preserveState: true, preserveScroll: true };
+        const visit = { url: addressOf(next), preserveState: true, preserveScroll: true };
         if ('period' in change || 'filters' in change) router.push(visit);
         else router.replace(visit);
         setView(next);
+
+        const part = savedPart(next, last.current);
+        if (!canSave || JSON.stringify(part) === JSON.stringify(savedPart(view, last.current))) return;
+        last.current = part;
+        // If this request fails, the person loses only the start view of the next visit.
+        fetch('/account/view', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+            body: JSON.stringify(part),
+            keepalive: true,
+        }).catch(() => undefined);
     }
 
     return [view, change] as const;

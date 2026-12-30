@@ -103,9 +103,12 @@ pub async fn private_pages(request: Request, next: Next) -> Response {
     } else {
         "'self'"
     };
-    let response = next
-        .run(request)
-        .await
+    let response = next.run(request).await;
+    // An icon is not a page, and it has its own rules.
+    if response.headers().contains_key("content-security-policy") {
+        return response;
+    }
+    let response = response
         .with_header("cache-control", "no-store, private")
         .with_header("referrer-policy", "same-origin")
         .with_header("permissions-policy", "camera=(), microphone=(), geolocation=()");

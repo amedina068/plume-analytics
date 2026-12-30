@@ -38,6 +38,9 @@ pub struct User {
     pub provider_id: Option<String>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// The last view of the dashboard, as JSON.
+    #[serde(skip)]
+    pub dashboard_view: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
