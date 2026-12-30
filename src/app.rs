@@ -10,7 +10,7 @@ use crate::import::queue;
 use crate::ingest::geo;
 use crate::models::User;
 use crate::stats::rollup;
-use crate::{alerts, backup, reports, retention, routes, sso};
+use crate::{alerts, backup, favicon, reports, retention, routes, sso, updates};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -40,7 +40,17 @@ pub fn configure() -> ApplicationBuilder {
                 .when(|host| host.is_server());
             ticks
                 .every(1.hour(), geo::run_due)
-                .name("country-database")
+                .name("location-database")
+                .immediately()
+                .when(|host| host.is_server());
+            ticks
+                .every(1.minute(), favicon::run_due)
+                .name("site-icons")
+                .immediately()
+                .when(|host| host.is_server());
+            ticks
+                .every(6.hours(), updates::run_due)
+                .name("update-check")
                 .immediately()
                 .when(|host| host.is_server());
             ticks

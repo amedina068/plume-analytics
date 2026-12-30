@@ -27,7 +27,12 @@ interface Props extends PanelProps {
     metrics?: string[];
     /** The second column. The default is the share, or the conversion rate of a goal. */
     second?: string;
+    /** The list shows this text if Plume knows no value for the visits of the period. */
+    unknown?: string;
 }
+
+/** The name of the API for an empty value. */
+const NOT_SET = '(not set)';
 
 /** The ten largest values of one dimension. A click on a value filters the dashboard. */
 export function Breakdown({
@@ -40,6 +45,7 @@ export function Breakdown({
     filters = [],
     metrics: fixed,
     second,
+    unknown,
 }: Props) {
     const [open, setOpen] = useState(false);
     const converts = hasGoal(view.filters);
@@ -73,6 +79,9 @@ export function Breakdown({
     }
     if (data.results.length === 0) {
         return <p className="text-muted-foreground py-16 text-center text-sm">No data for this period.</p>;
+    }
+    if (unknown && data.results.every((row) => row.dimensions[0] === NOT_SET)) {
+        return <p className="text-muted-foreground mx-auto max-w-sm py-16 text-center text-sm">{unknown}</p>;
     }
 
     return (

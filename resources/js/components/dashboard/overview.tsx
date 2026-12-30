@@ -63,6 +63,9 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
     const values = totals.data?.results[0]?.metrics;
     const previous = totals.data?.comparison?.results[0]?.metrics;
     const error = totals.error ?? chart.error;
+    // Without this text, a day of the imported history has a total and an empty chart.
+    const leavesOut = chart.data?.meta.without_imported;
+    const empty = leavesOut && chart.data?.results.length === 0;
     const period = PERIODS.find(([key]) => key === view.period)?.[1] ?? 'Selected dates';
     const news = useNews(
         JSON.stringify([base, comparison, metric]),
@@ -132,14 +135,27 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
                     />
                 ) : chart.data ? (
                     <div className={cn('transition-opacity', chart.loading && 'opacity-60')}>
-                        <Chart
-                            report={chart.data}
-                            metric={metric}
-                            unit={unit}
-                            timezone={site.timezone}
-                            notes={notes}
-                            onSelect={(from, to) => change({ period: 'custom', from, to, interval: '' })}
-                        />
+                        {leavesOut && (
+                            <p
+                                className={cn(
+                                    'text-muted-foreground text-sm',
+                                    empty ? 'grid h-[260px] place-content-center text-center text-balance' : 'pb-3',
+                                )}
+                            >
+                                The imported history has one total for each day and no hours, so this{' '}
+                                {view.period === '24h' ? 'report' : 'chart'} does not include it.
+                            </p>
+                        )}
+                        {!empty && (
+                            <Chart
+                                report={chart.data}
+                                metric={metric}
+                                unit={unit}
+                                timezone={site.timezone}
+                                notes={notes}
+                                onSelect={(from, to) => change({ period: 'custom', from, to, interval: '' })}
+                            />
+                        )}
                     </div>
                 ) : (
                     <Skeleton className="h-[260px]" />
@@ -237,12 +253,12 @@ function Legend({ report, timezone }: { report: Report | null; timezone: string 
         <ul className="text-muted-foreground flex flex-wrap gap-x-4 text-xs">
             {now && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-chart size-2.5 rounded-[2px]" aria-hidden /> {now}
+                    <i className="bg-chart h-0.5 w-4 rounded-full" aria-hidden /> {now}
                 </li>
             )}
             {before && (
                 <li className="flex items-center gap-2">
-                    <i className="bg-before border-input border size-2.5 rounded-[2px]" aria-hidden /> {before}
+                    <i className="bg-before h-0.5 w-4 rounded-full" aria-hidden /> {before}
                 </li>
             )}
             {now && <li>{timezone}</li>}

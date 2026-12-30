@@ -1,17 +1,16 @@
-use std::collections::HashMap;
-
 use laravel::auth::{Auth, Authenticated};
-use laravel::db;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::stream::{self, StreamExt, TryStreamExt};
 use laravel::task;
 use laravel::time::ToSpan;
 use laravel::validation::invalid;
 use serde::Serialize;
+use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use super::{sessions, site_settings};
-use crate::ingest::geo;
+use super::{dashboard_views, sessions, site_settings};
+use crate::ingest::{geo, rejected};
 use crate::models::site::{is_domain, normalize_domain};
 use crate::models::{Funnel, Note, Segment, Site, SitePolicy, User};
 use crate::{search, stats};
@@ -20,63 +19,70 @@ use crate::{search, stats};
 struct Card {
     domain: String,
     public: bool,
+    /// The visitors of the last 28 complete days, as on the dashboard.
     visitors: i64,
-    /// Visitors for each of the last 24 hours, oldest first.
-    hours: Vec<i64>,
+    /// The visitors of each of these days, and of today.
+    days: Vec<i64>,
+    /// False if all the data comes from an import.
+    has_visits: bool,
 }
 
-#[derive(db::FromRow)]
-struct Hour {
-    site_id: i64,
-    age: i64,
-    visitors: i64,
-}
+/// The cards that the server makes at the same time.
+const CARDS: usize = 4;
 
 #[laravel::auth::page(home)]
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<impl IntoResponse> {
-    let now = laravel::now().timestamp().as_second();
-    let since = now - 86_400;
-    // The list of the sites lets SQLite use the index. Without it, these statements read each visit.
-    let hours: Vec<Hour> = db::query!(
-        "SELECT site_id, ({now} - started_at) / 3600 AS age, COUNT(DISTINCT visitor) AS visitors
-         FROM visits WHERE site_id IN (SELECT id FROM sites) AND started_at > {since} GROUP BY 1, 2"
+    let sites: Vec<Card> = stream::iter(user.sites().await?)
+        .map(card)
+        .buffered(CARDS)
+        .try_collect()
+        .await?;
+
+    let unknown_sites = if user.is_admin() {
+        rejected::unknown_sites().await?
+    } else {
+        Vec::new()
+    };
+
+    Ok(inertia::render("Sites/Index", props! { sites, unknown_sites }))
+}
+
+async fn card(site: Site) -> laravel::Result<Card> {
+    let today = laravel::now().timestamp().to_zoned_datetime(site.tz()).date();
+    let dates = json!([today.checked_sub(28.days())?.to_string(), today.to_string()]);
+    let total = visitors(&site, json!({ "metrics": ["visitors"], "period": "28d" })).await?;
+    let days = visitors(
+        &site,
+        json!({ "metrics": ["visitors"], "period": dates, "by": ["day"], "labels": true }),
     )
-    .select_as()
     .await?;
-    // A visitor can be active in more than one hour, so the sum of the hours is not the total.
-    let totals: HashMap<i64, i64> = db::query!(
-        "SELECT site_id, COUNT(DISTINCT visitor) FROM visits
-         WHERE site_id IN (SELECT id FROM sites) AND started_at > {since} GROUP BY 1"
-    )
-    .select_as::<(i64, i64)>()
-    .await?
-    .into_iter()
-    .collect();
 
-    let sites: Vec<Card> = user
-        .sites()
+    Ok(Card {
+        has_visits: stats::first_visit_day(&site).await?.is_some(),
+        visitors: total.first().copied().unwrap_or(0),
+        days,
+        domain: site.domain,
+        public: site.public,
+    })
+}
+
+/// The visitors of each time label, or one total.
+async fn visitors(site: &Site, body: Value) -> laravel::Result<Vec<i64>> {
+    let report = stats::run(site, serde_json::from_value(body)?)
         .await?
-        .into_iter()
-        .map(|site| {
-            let mut series = vec![0; 24];
-            for hour in hours.iter().filter(|hour| hour.site_id == site.id) {
-                if let Some(slot) = usize::try_from(23 - hour.age)
-                    .ok()
-                    .and_then(|index| series.get_mut(index))
-                {
-                    *slot = hour.visitors;
-                }
-            }
-            Card {
-                domain: site.domain,
-                public: site.public,
-                visitors: totals.get(&site.id).copied().unwrap_or(0),
-                hours: series,
-            }
-        })
-        .collect();
+        .map_err(laravel::Error::msg)?;
+    let count = |row: &stats::Entry| row.metrics.first().and_then(Value::as_i64).unwrap_or(0);
+    let Some(labels) = report.meta.time_labels else {
+        return Ok(report.results.iter().map(count).collect());
+    };
 
-    Ok(inertia::render("Sites/Index", props! { sites }))
+    Ok(labels
+        .iter()
+        .map(|label| {
+            let row = report.results.iter().find(|row| row.dimensions.first() == Some(label));
+            row.map_or(0, count)
+        })
+        .collect())
 }
 
 async fn domains(user: &User) -> laravel::Result<Vec<String>> {
@@ -131,6 +137,7 @@ pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::
         None => Vec::new(),
     };
     let app_url = laravel::config().app.url.to_string();
+    let last_view = user.as_ref().and_then(dashboard_views::of);
     let is_member = match &user {
         Some(user) => user.has_site(site.id).await?,
         None => false,
@@ -176,10 +183,13 @@ pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::
             segments,
             notes,
             has_data,
+            has_visits => stats::first_visit_day(site).await?.is_some(),
             is_new,
+            last_view,
             can_edit,
             has_searches,
             uses_db_ip => geo::uses_db_ip(),
+            has_cities => geo::has_cities(),
             sites,
             app_url,
         },

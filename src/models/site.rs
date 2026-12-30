@@ -5,6 +5,7 @@ use laravel::time::{Timestamp, tz::TimeZone};
 use super::User;
 use super::user::Role;
 use crate::import::queue;
+use crate::ingest::rejected;
 use crate::stats::sql::delete_in_steps;
 
 #[model(route_key = "domain")]
@@ -81,6 +82,7 @@ impl Site {
             })
             .await?;
         }
+        rejected::forget(&self.domain).await?;
 
         self.delete().await
     }

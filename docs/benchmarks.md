@@ -19,7 +19,7 @@ We did not measure more than 12 million events in one database. For much more tr
 - **Events use little.** One CPU stored 1,061 events in one second, with a 95th percentile of 113 ms. That is much more than the traffic of these sites.
 - **Long periods read totals.** The server builds daily and monthly totals in the background. A report for 12 months with no filter reads these totals and not each visit.
 - **Filters read each visit.** The time of a report with a filter grows with the number of visits in the period. Two CPUs need approximately half the time of one.
-- **Memory stays low.** The server used 17 MB when it was idle, and a maximum of 244 MB in all tests. The country database was not in these tests. It adds 8 MB. The other memory is a cache for the database file.
+- **Memory stays low.** The server used 17 MB when it was idle, and a maximum of 244 MB in all tests. The location database was not in these tests. The server reads it from the disk, so it adds less than 1 MB. The other memory is a cache for the database file.
 - **The disk has approximately 440 MB for each million events.** This size includes the totals.
 
 A report that needs more than 120 seconds stops with an error.

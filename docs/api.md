@@ -44,6 +44,8 @@ The answer to a valid event is `202`. If Plume did not store the event, the head
 | `excluded` | The settings of the site exclude the address or the page |
 | `no-visit` | An `engagement` event came without a page view |
 
+The settings of the site show the number of events for each reason, but not the `no-visit` events. A rejected `engagement` event does not count, because its page view already counts.
+
 One address can send 1200 events in one minute. After that, the answer is `429` with the header `Retry-After`. A body of more than 128 KB gets `413`.
 
 ## Read a report
@@ -109,6 +111,8 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 | Location | `country`, `region`, `city` |
 | Device | `device`, `browser`, `browser_version`, `os`, `os_version` |
 | Event | `event`, `goal`, `prop:<name>` |
+
+The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h`, does not include it.
 
 ### Filters
 

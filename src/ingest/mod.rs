@@ -3,7 +3,9 @@
 pub mod agent;
 pub mod exclude;
 pub mod geo;
+pub mod mmdb;
 pub mod payload;
+pub mod rejected;
 pub mod source;
 
 use std::collections::HashMap;
@@ -59,24 +61,31 @@ pub enum Outcome {
 /// Store one event for each known domain in the payload.
 pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Outcome> {
     let user_agent = request.header("user-agent").unwrap_or_default();
-    if agent::is_bot(user_agent) {
-        return Ok(Outcome::Dropped("bot"));
-    }
+    let is_bot = agent::is_bot(user_agent);
+    // A page view also sends its reading time. One count for the page is sufficient.
+    let counts = payload.name != "engagement";
 
     // The framework ignores each address that a trusted proxy did not see. A client can write the other addresses.
     let ip = request.ip();
-    let mut outcome = Outcome::Dropped("unknown-site");
+    let mut outcome = Outcome::Dropped(if is_bot { rejected::BOT } else { rejected::UNKNOWN_SITE });
     for domain in &payload.domains {
         let Some(site) = Site::by_domain(domain).await? else {
+            if counts && !is_bot {
+                rejected::count_unknown(domain).await?;
+            }
             continue;
         };
-        if exclude::excludes(&site, ip, &payload.path) {
+        if is_bot || exclude::excludes(&site, ip, &payload.path) {
+            let reason = if is_bot { rejected::BOT } else { rejected::EXCLUDED };
+            if counts {
+                rejected::count(&site, reason).await?;
+            }
             if matches!(outcome, Outcome::Dropped(_)) {
-                outcome = Outcome::Dropped("excluded");
+                outcome = Outcome::Dropped(reason);
             }
             continue;
         }
-        let visit = NewVisit::new(request, payload, user_agent, ip);
+        let visit = NewVisit::new(request, payload, user_agent, ip).await?;
         let identity = format!("{user_agent}{ip}{}", site.domain);
 
         let saved = db::transaction(async |tx| save(tx, &site, payload, &visit, &identity).await).await?;
@@ -100,7 +109,7 @@ struct NewVisit {
 }
 
 impl NewVisit {
-    fn new(request: &Request, payload: &Payload, user_agent: &str, ip: IpAddr) -> Self {
+    async fn new(request: &Request, payload: &Payload, user_agent: &str, ip: IpAddr) -> laravel::Result<Self> {
         let tag = ["utm_source", "source", "ref"]
             .iter()
             .find_map(|name| payload.query(name));
@@ -113,7 +122,7 @@ impl NewVisit {
             .unwrap_or_else(|| if paid { "cpc" } else { "" }.to_owned());
         let campaign = utm("utm_campaign");
 
-        Self {
+        Ok(Self {
             channel: source::channel(&referral.source, &medium, &campaign),
             source: referral.source,
             referrer: referral.referrer,
@@ -124,9 +133,9 @@ impl NewVisit {
                 utm("utm_content"),
                 utm("utm_term"),
             ],
-            location: geo::locate(request, ip),
+            location: geo::locate(request, ip).await?,
             agent: agent::parse(user_agent),
-        }
+        })
     }
 }
 

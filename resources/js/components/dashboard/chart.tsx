@@ -9,6 +9,9 @@ const TOP = 12;
 const BOTTOM = 26;
 const LEFT = 40;
 const RIGHT = 0;
+/** The space for the dot of the first point and of the last point. */
+const INSET = 8;
+const PEN = { strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
 interface Props {
     report: Report;
@@ -40,7 +43,7 @@ function axis(metric: string, value: number) {
     return Array.from({ length: Math.max(Math.ceil(value / step), 2) + 1 }, (_, index) => index * step);
 }
 
-/** The notes of each column. An hour chart shows a note at the start of its day. */
+/** The notes of each point. An hour chart shows a note at the start of its day. */
 function placeNotes(notes: Note[], report: Report, unit: string) {
     const labels = (report.meta.time_labels ?? []).map((label) => label.slice(0, 10));
     const last = report.meta.days?.[1] ?? '';
@@ -92,20 +95,31 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
     const ticks = axis(metric, Math.max(...current.map((value) => value ?? 0), ...previous.map((value) => value ?? 0)));
     const max = ticks[ticks.length - 1];
     const plot = Math.max(width - LEFT - RIGHT, 1);
-    const band = plot / Math.max(labels.length, 1);
-    const back = Math.max(Math.min(band * 0.86, 56), 1);
-    const bar = previous.length > 0 ? back * 0.58 : Math.max(Math.min(band * 0.72, 44), 1);
-    /** The middle of a column. */
-    const x = (index: number) => LEFT + (index + 0.5) * band;
+    const step = (plot - 2 * INSET) / Math.max(labels.length - 1, 1);
+    const x = (index: number) => (labels.length > 1 ? LEFT + INSET + index * step : LEFT + plot / 2);
     const y = (value: number) => TOP + (1 - value / max) * (HEIGHT - TOP - BOTTOM);
+
+    const line = (values: (number | null)[], from: number, to: number) =>
+        values
+            .slice(from, to)
+            .map((value, index) => `${index ? 'L' : 'M'}${x(from + index)} ${y(value ?? 0)}`)
+            .join('');
+    const point = (values: (number | null)[], index: number, color: string) => {
+        const value = values[index] ?? null;
+        return (
+            value !== null && (
+                <circle cx={x(index)} cy={y(value)} r="4.5" strokeWidth="2" className={cn('stroke-card', color)} />
+            )
+        );
+    };
 
     const drawn = current.filter((value) => value !== null).length;
     const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(plot / 84))));
     const open = drawn > 0 && isNow(labels[drawn - 1], unit, now);
 
     function move(event: PointerEvent) {
-        const left = event.clientX - (box.current?.getBoundingClientRect().left ?? 0) - LEFT;
-        const index = Math.floor(left / band) || 0;
+        const left = event.clientX - (box.current?.getBoundingClientRect().left ?? 0) - LEFT - INSET;
+        const index = Math.round(left / step) || 0;
         setActive(Math.min(Math.max(index, 0), labels.length - 1));
     }
 
@@ -182,39 +196,34 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
                             </text>
                         ),
                 )}
-                {previous.map((value, index) =>
-                    value ? (
-                        <rect
-                            key={labels[index]}
-                            x={x(index) - back / 2}
-                            y={y(value)}
-                            width={back}
-                            height={y(0) - y(value)}
-                            rx={Math.min(back / 6, 3)}
-                            className="fill-before stroke-input"
-                        />
-                    ) : null,
+                <path
+                    d={line(previous, 0, previous.length)}
+                    className="stroke-before fill-none"
+                    {...PEN}
+                    strokeWidth="1.5"
+                />
+                {drawn > 1 && (
+                    <path
+                        d={`${line(current, 0, drawn)}V${y(0)}H${x(0)}Z`}
+                        className="fill-chart opacity-10"
+                        aria-hidden
+                    />
                 )}
-                {current.map((value, index) => {
-                    if (value === null) return null;
-                    const top = value ? Math.min(y(value), y(0) - 2) : y(0) - 1;
-                    return (
-                        <rect
-                            key={labels[index]}
-                            x={x(index) - bar / 2}
-                            y={top}
-                            width={bar}
-                            height={y(0) - top}
-                            rx={Math.min(bar / 4, 3)}
-                            className={cn(
-                                value ? 'fill-chart' : 'fill-border',
-                                open && index === drawn - 1 && 'stroke-chart fill-chart/25',
-                                active !== null && active !== index && 'opacity-45',
-                            )}
-                            strokeDasharray="3 3"
-                        />
-                    );
-                })}
+                <path d={line(current, 0, open ? drawn - 1 : drawn)} className="stroke-chart fill-none" {...PEN} />
+                {open && drawn > 1 && (
+                    <path
+                        d={line(current, drawn - 2, drawn)}
+                        className="stroke-chart fill-none"
+                        {...PEN}
+                        strokeDasharray="2 5"
+                    />
+                )}
+                {active !== null && (
+                    <line x1={x(active)} x2={x(active)} y1={TOP} y2={y(0)} className="stroke-muted-foreground/50" />
+                )}
+                {active !== null && point(previous, active, 'fill-before')}
+                {drawn > 0 && point(current, drawn - 1, open ? 'fill-card stroke-chart' : 'fill-chart')}
+                {active !== null && active !== drawn - 1 && point(current, active, 'fill-chart')}
                 {[...places.keys()].map((index) => (
                     <g key={index} className="stroke-foreground" aria-hidden>
                         <line x1={x(index)} x2={x(index)} y1={TOP} y2={y(0)} strokeDasharray="2 3" opacity="0.5" />
@@ -235,7 +244,7 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
                     }
                 >
                     <span className="flex items-center gap-2">
-                        <i className="bg-chart size-2 rounded-[2px]" aria-hidden />
+                        <i className="bg-chart h-0.5 w-3 rounded-full" aria-hidden />
                         {formatTime(labels[active], unit, true)}
                         <strong className="ml-auto pl-3 tabular-nums">
                             {formatMetric(metric, current[active], true)}
@@ -249,7 +258,7 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
                     ))}
                     {previous.length > 0 && previousLabels[active] && (
                         <span className="flex items-center gap-2 opacity-75">
-                            <i className="bg-before size-2 rounded-[2px]" aria-hidden />
+                            <i className="bg-before h-0.5 w-3 rounded-full" aria-hidden />
                             {formatTime(previousLabels[active], unit, true)}
                             <span className="ml-auto pl-3 tabular-nums">
                                 {formatMetric(metric, previous[active], true)}

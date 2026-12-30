@@ -1,17 +1,18 @@
-use std::io::Read;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::net::IpAddr;
-use std::path::Path;
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
 
-use flate2::read::GzDecoder;
-use laravel::http::client;
+use flate2::write::GzDecoder;
+use laravel::http::client::{self, StreamedResponse};
 use laravel::prelude::*;
+use laravel::stream::TryStreamExt;
 use laravel::task;
-use laravel::time::ToSpan;
 use laravel::time::tz::TimeZone;
-use maxminddb::{Reader, geoip2};
 
+use super::mmdb::Database;
 use crate::config::plume::Plume;
 
 #[derive(Debug, Default)]
@@ -21,28 +22,73 @@ pub struct Location {
     pub city: String,
 }
 
-/// The free database of DB-IP, with the license CC BY 4.0. The pages with countries must have a link to DB-IP.
-const SOURCE: &str = "https://download.db-ip.com/free/dbip-country-lite";
+/// The free databases of DB-IP, with the license CC BY 4.0. The pages with countries must have a link to DB-IP.
+const SOURCE: &str = "https://download.db-ip.com/free/dbip";
 /// DB-IP publishes a new file each month.
 const MAX_AGE: Duration = Duration::from_hours(31 * 24);
-const MAX_SIZE: u64 = 100 * 1024 * 1024;
+/// The city database has 125 MB.
+const MAX_SIZE: u64 = 300 * 1024 * 1024;
+/// The free space for the city database. During a download, the disk has the old file and the new file, and the
+/// events also need space.
+const MIN_SPACE: u64 = 500 * 1024 * 1024;
 
-type Database = Reader<Vec<u8>>;
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Edition {
+    Countries,
+    /// The countries, the regions and the cities.
+    Cities,
+}
 
-/// The server opens the file one time, and again after each download.
-static DATABASE: OnceLock<RwLock<Option<Arc<Database>>>> = OnceLock::new();
+impl Edition {
+    fn of(database: &Database) -> Self {
+        if database.kind().to_lowercase().contains("country") {
+            Self::Countries
+        } else {
+            Self::Cities
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Countries => "country",
+            Self::Cities => "city",
+        }
+    }
+}
+
+/// The open database. The server opens the file again after it changes.
+static OPEN: Mutex<Option<(Source, Arc<Database>)>> = Mutex::new(None);
+
+#[derive(PartialEq)]
+struct Source {
+    path: PathBuf,
+    modified: SystemTime,
+    size: u64,
+}
+
+impl Source {
+    fn of(path: &str) -> io::Result<Self> {
+        let file = fs::metadata(path)?;
+
+        Ok(Self {
+            path: path.into(),
+            modified: file.modified()?,
+            size: file.len(),
+        })
+    }
+}
 
 /// Cloudflare knows more addresses than a free database, so its country has priority.
-pub fn locate(request: &Request, ip: IpAddr) -> Location {
-    let found = current().and_then(|database| lookup(&database, ip)).unwrap_or_default();
+pub async fn locate(request: &Request, ip: IpAddr) -> laravel::Result<Location> {
+    let found = task::spawn_blocking(move || lookup(ip)).await?.unwrap_or_default();
 
-    match cloudflare_country(request, ip) {
+    Ok(match cloudflare_country(request, ip) {
         Some(country) if country != found.country => Location {
             country,
             ..Location::default()
         },
         _ => found,
-    }
+    })
 }
 
 /// Cloudflare describes the address that connected to it. If a site proxies its events through its own server, that
@@ -57,20 +103,37 @@ fn cloudflare_country(request: &Request, ip: IpAddr) -> Option<String> {
 }
 
 /// Make sure that the file opens.
-pub fn check(path: &str) -> Result<(), String> {
-    Reader::open_readfile(path).map(drop).map_err(|error| error.to_string())
+pub fn check(path: &str) -> io::Result<Edition> {
+    Database::open(Path::new(path)).map(|database| Edition::of(&database))
 }
 
-/// Download the country database if the server has none, or if its file is old.
+/// The dashboard tells the person why the lists of regions and cities are empty.
+pub fn has_cities() -> bool {
+    database().is_some_and(|database| Edition::of(&database) == Edition::Cities)
+}
+
+/// The locations come from the file of DB-IP. Then the dashboard must have a link to DB-IP.
+pub fn uses_db_ip() -> bool {
+    laravel::config().section::<Plume>().downloaded_file().is_some()
+}
+
+/// Download the location database if the server needs a new one.
 pub async fn run_due() -> laravel::Result<()> {
     let config = laravel::config();
-    let Some(path) = config.section::<Plume>().country_file() else {
+    let plume = config.section::<Plume>();
+    let Some(path) = plume.downloaded_file() else {
+        if let Some(path) = plume.location_file()
+            && let Err(error) = check(path)
+        {
+            tracing::error!(path, %error, "Could not open the location database. Visits have no location.");
+        }
+
         return Ok(());
     };
-    if let Err(error) = update(Path::new(path)).await {
+    if let Err(error) = update(Path::new(path), plume.geoip_cities).await {
         tracing::warn!(
             %error,
-            "Could not download the country database. The server tries again in one hour. \
+            "Could not download the location database. The server tries again in one hour. \
              To stop the download, set GEOIP_DOWNLOAD to an empty value."
         );
     }
@@ -78,35 +141,69 @@ pub async fn run_due() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The countries come from the file of DB-IP. Then the dashboard must have a link to DB-IP.
-pub fn uses_db_ip() -> bool {
-    laravel::config().section::<Plume>().country_file().is_some()
-}
-
-pub async fn update(path: &Path) -> laravel::Result<()> {
-    let is_new = std::fs::metadata(path)
+/// If the download fails, the server keeps the file that it has.
+pub async fn update(path: &Path, cities: bool) -> laravel::Result<()> {
+    let part = path.with_extension("tmp");
+    // The server can stop in the middle of a download.
+    if part.exists() {
+        fs::remove_file(&part)?;
+    }
+    let installed = Database::open(path).ok().map(|database| Edition::of(&database));
+    let is_new = fs::metadata(path)
         .and_then(|file| file.modified())
         .is_ok_and(|at| at.elapsed().unwrap_or_default() < MAX_AGE);
-    if is_new {
+    let has_space = free_space(path)? >= MIN_SPACE;
+    let Some(edition) = due(installed, is_new, cities, has_space)? else {
         return Ok(());
+    };
+    if cities && edition == Edition::Countries {
+        tracing::warn!("The disk has less than 500 MB of free space, so the server downloads only the countries.");
     }
-    let packed = download().await?;
-    let path = path.to_owned();
-    let database = task::spawn_blocking(move || install(&packed, &path)).await??;
-    *slot().write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(database));
 
-    Ok(())
+    let result = install(download(edition).await?, &part, path).await;
+    if result.is_err() && part.exists() {
+        fs::remove_file(&part)?;
+    }
+
+    result
 }
 
-async fn download() -> laravel::Result<Vec<u8>> {
+/// The database to download now. A server with little free space uses the countries, but it does not lose the cities
+/// that it has.
+fn due(installed: Option<Edition>, is_new: bool, cities: bool, has_space: bool) -> laravel::Result<Option<Edition>> {
+    let edition = if cities && (has_space || installed == Some(Edition::Cities)) {
+        Edition::Cities
+    } else {
+        Edition::Countries
+    };
+    if is_new && installed == Some(edition) {
+        return Ok(None);
+    }
+    if edition == Edition::Cities && !has_space {
+        return Err(laravel::Error::msg(
+            "The disk has less than 500 MB of free space, so the server keeps the old city database.",
+        ));
+    }
+
+    Ok(Some(edition))
+}
+
+fn free_space(path: &Path) -> io::Result<u64> {
+    let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty());
+    let disk = rustix::fs::statvfs(folder.unwrap_or(Path::new(".")))?;
+
+    Ok(disk.f_bavail.saturating_mul(disk.f_frsize))
+}
+
+async fn download(edition: Edition) -> laravel::Result<StreamedResponse> {
     let today = laravel::now().timestamp().to_zoned_datetime(TimeZone::UTC).date();
     let mut status = 0;
     // On the first day of a month, the new file can be missing.
     for month in [today, today.first_of_month().yesterday()?] {
-        let url = format!("{SOURCE}-{}.mmdb.gz", month.strftime("%Y-%m"));
-        let response = client::get(&url).timeout(2.minutes()).await?;
+        let url = format!("{SOURCE}-{}-lite-{}.mmdb.gz", edition.name(), month.strftime("%Y-%m"));
+        let response = client::get(&url).stream().await?;
         if response.successful() {
-            return Ok(response.bytes().to_vec());
+            return Ok(response);
         }
         status = response.status().as_u16();
     }
@@ -114,52 +211,86 @@ async fn download() -> laravel::Result<Vec<u8>> {
     Err(laravel::Error::msg(format!("DB-IP answered {status}.")))
 }
 
-/// Only a complete file that opens replaces the old one.
-fn install(packed: &[u8], path: &Path) -> laravel::Result<Database> {
-    let mut bytes = Vec::new();
-    GzDecoder::new(packed).take(MAX_SIZE).read_to_end(&mut bytes)?;
-    Reader::from_source(bytes.as_slice())?;
-    let part = path.with_extension("tmp");
-    std::fs::write(&part, &bytes)?;
-    std::fs::rename(&part, path)?;
-
-    Ok(Reader::from_source(bytes)?)
-}
-
-fn slot() -> &'static RwLock<Option<Arc<Database>>> {
-    DATABASE.get_or_init(|| RwLock::new(open().map(Arc::new)))
-}
-
-fn current() -> Option<Arc<Database>> {
-    slot().read().unwrap_or_else(PoisonError::into_inner).clone()
-}
-
-fn open() -> Option<Database> {
-    let config = laravel::config();
-    let plume = config.section::<Plume>();
-    // The first download did not end yet.
-    let path = match plume.country_file() {
-        Some(path) if !Path::new(path).exists() => return None,
-        Some(path) => path,
-        None => plume.geoip_db.as_deref().filter(|path| !path.is_empty())?,
-    };
-
-    match Reader::open_readfile(path) {
-        Ok(database) => Some(database),
-        Err(error) => {
-            tracing::error!(path, %error, "Could not open the location database. Visits have no location.");
-            None
-        }
+/// The file goes to the disk in small parts, because it is too large for the memory of a small server. Only a complete
+/// file that opens replaces the old one.
+async fn install(response: StreamedResponse, part: &Path, path: &Path) -> laravel::Result<()> {
+    let mut chunks = response.chunks();
+    let mut file = GzDecoder::new(File::create(part)?);
+    while let Some(chunk) = chunks.try_next().await? {
+        file = task::spawn_blocking(move || unpack(file, &chunk)).await??;
     }
+
+    let (part, path) = (part.to_owned(), path.to_owned());
+    task::spawn_blocking(move || {
+        file.finish()?.sync_all()?;
+        Database::open(&part)?;
+        fs::rename(&part, &path)
+    })
+    .await??;
+
+    Ok(())
 }
 
-fn lookup(database: &Database, ip: IpAddr) -> Option<Location> {
-    let record: geoip2::City<'_> = database.lookup(ip).ok()?.decode().ok()??;
-    let text = |value: Option<&str>| value.unwrap_or_default().to_owned();
+fn unpack(mut file: GzDecoder<File>, chunk: &[u8]) -> io::Result<GzDecoder<File>> {
+    file.write_all(chunk)?;
+    if file.get_ref().metadata()?.len() > MAX_SIZE {
+        return Err(io::Error::other("the file is too large"));
+    }
+
+    Ok(file)
+}
+
+fn database() -> Option<Arc<Database>> {
+    let config = laravel::config();
+    // During the first download, the server has no file.
+    let source = Source::of(config.section::<Plume>().location_file()?).ok()?;
+    let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((known, database)) = &*open
+        && *known == source
+    {
+        return Some(database.clone());
+    }
+
+    let database = Arc::new(Database::open(&source.path).ok()?);
+    *open = Some((source, database.clone()));
+
+    Some(database)
+}
+
+fn lookup(ip: IpAddr) -> Option<Location> {
+    let database = database()?;
+    let mut record = database.find(ip).ok()??;
+    let mut text = |path: &[&str]| record.text(path).ok().flatten().unwrap_or_default();
+    let city = text(&["city", "names", "en"]);
 
     Some(Location {
-        country: text(record.country.iso_code),
-        region: text(record.subdivisions.first().and_then(|region| region.names.english)),
-        city: text(record.city.names.english),
+        country: text(&["country", "iso_code"]),
+        region: text(&["subdivisions", "names", "en"]),
+        // DB-IP adds the district to large cities, for example `Mexico City (Polanco)`.
+        city: city.split(" (").next().unwrap_or_default().to_owned(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Edition::{Cities, Countries};
+    use super::due;
+
+    #[test]
+    fn a_small_disk_keeps_the_database_that_it_has() {
+        let next = |installed, is_new, cities, has_space| due(installed, is_new, cities, has_space).ok();
+
+        assert_eq!(next(None, false, true, true), Some(Some(Cities)));
+        assert_eq!(next(Some(Countries), true, true, true), Some(Some(Cities)));
+        assert_eq!(next(Some(Cities), true, true, true), Some(None));
+        assert_eq!(next(Some(Cities), false, true, true), Some(Some(Cities)));
+
+        assert_eq!(next(None, false, true, false), Some(Some(Countries)));
+        assert_eq!(next(Some(Countries), true, true, false), Some(None));
+        assert_eq!(next(Some(Cities), true, true, false), Some(None));
+        assert_eq!(next(Some(Cities), false, true, false), None);
+
+        assert_eq!(next(Some(Cities), true, false, true), Some(Some(Countries)));
+        assert_eq!(next(Some(Countries), true, false, true), Some(None));
+    }
 }

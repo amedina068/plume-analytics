@@ -6,8 +6,9 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::{
-    all_sites, api_keys, funnels, goals, invitations, notes, password_resets, passwords, people, reports,
-    search_console, segments, sessions, setup, share_links, site_settings, sites, sso, transfers, two_factor_settings,
+    all_sites, api_keys, dashboard_views, favicons, funnels, goals, invitations, notes, password_resets, passwords,
+    people, reports, search_console, segments, sessions, setup, share_links, site_settings, sites, sso, transfers,
+    two_factor_settings,
 };
 use crate::http::middleware::{admin_only, can_edit_site, keep_form};
 
@@ -39,6 +40,7 @@ pub fn routes(route: &mut Router) {
 
     // These handlers also serve the guests of a public site, so they do their own check.
     route.get("/sites/{site}", sites::show);
+    route.get("/sites/{site}/icon", favicons::show);
     route.get("/sites/{site}/current", reports::current);
     route
         .middleware(Timeout::after(REPORT_TIME))
@@ -81,6 +83,7 @@ pub fn routes(route: &mut Router) {
             });
         route.post("/sites/{site}/searches", reports::searches);
         route.get("/account", api_keys::index);
+        route.put("/account/view", dashboard_views::update);
         route
             .put("/account/password", passwords::update)
             .middleware(Throttle::per_minute(10));

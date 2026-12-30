@@ -13,17 +13,29 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
-import { Monogram } from '@/components/dashboard/mark';
+import { SiteIcon } from '@/components/dashboard/mark';
 import { formatMetric } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 interface SiteCard {
     domain: string;
     public: boolean;
+    /** The last 28 complete days. */
     visitors: number;
-    hours: number[];
+    /** Each of these days, and today. */
+    days: number[];
+    has_visits: boolean;
 }
 
-export default function Index({ sites }: { sites: SiteCard[] }) {
+interface UnknownSite {
+    domain: string;
+    events: number;
+}
+
+const today = (site: SiteCard) => site.days.at(-1) ?? 0;
+const count = (value: number) => `${formatMetric('visitors', value)} ${value === 1 ? 'visitor' : 'visitors'}`;
+
+export default function Index({ sites, unknown_sites }: { sites: SiteCard[]; unknown_sites: UnknownSite[] }) {
     const { admin } = usePage<{ admin: boolean }>().props;
 
     return (
@@ -61,20 +73,26 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                         <li key={site.domain}>
                             <Link
                                 href={`/sites/${site.domain}`}
-                                aria-label={`${site.domain}, ${formatMetric('visitors', site.visitors)} ${site.visitors === 1 ? 'visitor' : 'visitors'} in 24 hours${site.public ? ', public' : ''}`}
+                                aria-label={`${site.domain}, ${count(today(site))} today, ${count(site.visitors)} in the 28 days before${site.has_visits ? '' : ', no visits from the script yet'}${site.public ? ', public' : ''}`}
                                 className="group focus-visible:ring-ring bg-card hover:border-ring block overflow-hidden rounded-xl border shadow-xs outline-hidden focus-visible:ring-2"
                             >
                                 <div className="px-4 pt-4">
-                                    <p className="text-muted-foreground text-sm">
-                                        <strong className="text-foreground mr-1.5 text-3xl font-semibold tracking-tight">
-                                            {formatMetric('visitors', site.visitors)}
+                                    <p className="text-muted-foreground flex flex-wrap items-baseline gap-x-1.5 text-sm">
+                                        <strong className="text-foreground text-3xl font-semibold tracking-tight">
+                                            {formatMetric('visitors', today(site))}
                                         </strong>
-                                        {site.visitors === 1 ? 'visitor' : 'visitors'} in 24 hours
+                                        {today(site) === 1 ? 'visitor' : 'visitors'} today
+                                        <span className="ml-auto tabular-nums">
+                                            {formatMetric('visitors', site.visitors)} in the 28 days before
+                                        </span>
                                     </p>
-                                    <Columns values={site.hours} />
+                                    <p className="text-muted-foreground mt-1 h-4 text-xs">
+                                        {!site.has_visits && 'The script did not send a visit yet.'}
+                                    </p>
+                                    <Sparkline values={site.days} />
                                 </div>
                                 <div className="flex min-h-12 items-center gap-2.5 border-t px-4">
-                                    <Monogram name={site.domain} />
+                                    <SiteIcon domain={site.domain} />
                                     <span className="min-w-0 flex-1 truncate font-medium">{site.domain}</span>
                                     {site.public && <Badge variant="secondary">Public</Badge>}
                                 </div>
@@ -83,36 +101,84 @@ export default function Index({ sites }: { sites: SiteCard[] }) {
                     ))}
                 </ul>
             )}
+            {unknown_sites.length > 0 && <UnknownSites rows={unknown_sites} />}
         </AppLayout>
     );
 }
 
-/** The visitors of each hour. */
-function Columns({ values }: { values: number[] }) {
-    const max = Math.max(...values, 1);
-
+/** Only an administrator gets this list. Anyone can send an event, so a domain here can be a false one. */
+function UnknownSites({ rows }: { rows: UnknownSite[] }) {
     return (
-        <div className="mt-4 flex h-20 items-end gap-0.5" aria-hidden>
-            {values.map((value, index) => (
-                <i
-                    key={index}
-                    className={`flex-1 rounded-t-[2px] ${value ? 'bg-chart' : 'bg-border'}`}
-                    style={{ height: value ? `${Math.max((value / max) * 100, 4)}%` : 1 }}
-                />
-            ))}
-        </div>
+        <section aria-labelledby="unknown-sites" className="mt-10 max-w-2xl">
+            <h2 id="unknown-sites" className="font-medium">
+                Events with no site
+            </h2>
+            <p className="text-muted-foreground mt-1 mb-3 text-sm">
+                These domains sent events in the last 7 days, but they are not in Plume. Add only the domains that you
+                know.
+            </p>
+            <ul className="divide-y rounded-md border">
+                {rows.map(({ domain, events }) => (
+                    <li key={domain} className="flex items-center gap-3 px-3 py-2 text-sm">
+                        <span className="min-w-0 flex-1 font-medium wrap-anywhere">{domain}</span>
+                        <span className="text-muted-foreground whitespace-nowrap tabular-nums">
+                            {formatMetric('events', events)} {events === 1 ? 'event' : 'events'}
+                        </span>
+                        <AddSite domain={domain} />
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 
-function AddSite() {
+/** The visitors of each day. Today is not complete, so its part of the line is dotted. */
+function Sparkline({ values }: { values: number[] }) {
+    const max = Math.max(...values, 1);
+    const point = (value: number, index: number) => `${index} ${1 - value / max}`;
+    const line = `M${values.map(point).join('L')}`;
+    const last = values.length - 1;
+    const pen = {
+        className: cn('fill-none', values.some(Boolean) ? 'stroke-chart' : 'stroke-border'),
+        strokeWidth: 2,
+        strokeLinejoin: 'round',
+        strokeLinecap: 'round',
+        vectorEffect: 'non-scaling-stroke',
+    } as const;
+
+    return (
+        <svg
+            viewBox={`0 0 ${last} 1`}
+            preserveAspectRatio="none"
+            className="mt-2 mb-px h-16 w-full overflow-visible"
+            aria-hidden
+        >
+            <path d={`${line}V1H0Z`} className="fill-chart opacity-10" />
+            <path d={`M${values.slice(0, last).map(point).join('L')}`} {...pen} />
+            <path
+                d={`M${point(values[last - 1], last - 1)}L${point(values[last], last)}`}
+                {...pen}
+                strokeDasharray="1 5"
+            />
+        </svg>
+    );
+}
+
+function AddSite({ domain }: { domain?: string }) {
     const [open, setOpen] = useState(false);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button>
-                    <Plus /> Add site
-                </Button>
+                {domain ? (
+                    <Button variant="outline" size="sm" aria-label={`Add the site ${domain}`}>
+                        Add
+                    </Button>
+                ) : (
+                    <Button>
+                        <Plus /> Add site
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
@@ -126,6 +192,7 @@ function AddSite() {
                                 label="Domain"
                                 name="domain"
                                 placeholder="example.com"
+                                defaultValue={domain}
                                 autoCapitalize="none"
                                 spellCheck={false}
                                 required

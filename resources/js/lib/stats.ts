@@ -28,7 +28,13 @@ export interface Row {
 
 export interface Report {
     results: Row[];
-    meta: { time_labels?: string[]; days?: [string, string]; total_rows?: number };
+    meta: {
+        time_labels?: string[];
+        days?: [string, string];
+        total_rows?: number;
+        /** The period has imported days, and a chart by hour cannot show them. */
+        without_imported?: boolean;
+    };
     comparison?: Report;
 }
 

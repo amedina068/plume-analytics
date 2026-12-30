@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/app-layout';
+import { formatMetric } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -41,6 +42,8 @@ interface Props {
     funnels: { id: number; name: string; steps: string[]; kind: FunnelKind }[];
     segments: { id: number; name: string }[];
     links: { id: number; name: string; token: string }[];
+    /** The events of the last 30 days that Plume did not store. */
+    rejected: Rejected[];
     app_url: string;
     /** The server can send email. */
     sends_email: boolean;
@@ -48,7 +51,17 @@ interface Props {
     my_address: string;
 }
 
-export default function Settings({ site, goals, funnels, segments, links, app_url, sends_email, my_address }: Props) {
+export default function Settings({
+    site,
+    goals,
+    funnels,
+    segments,
+    links,
+    rejected,
+    app_url,
+    sends_email,
+    my_address,
+}: Props) {
     const { admin } = usePage<{ admin: boolean }>().props;
     const url = `/sites/${site.domain}`;
     const host = app_url.replace(/\/$/, '');
@@ -56,6 +69,7 @@ export default function Settings({ site, goals, funnels, segments, links, app_ur
         ['script', 'Script'],
         ['general', 'General'],
         ['privacy', 'Exclude and keep'],
+        ['rejected', 'Rejected events'],
         ['email', 'Email and alerts'],
         ['goals', 'Goals'],
         ['funnels', 'Funnels'],
@@ -133,6 +147,14 @@ export default function Settings({ site, goals, funnels, segments, links, app_ur
                         sendsEmail={sends_email}
                         myAddress={my_address}
                     />
+                    <Pane id="rejected" active={active}>
+                        <Section
+                            title="Rejected events"
+                            description="These events are not in the reports. If another tool shows more visitors, look here first."
+                        >
+                            <RejectedEvents rows={rejected} />
+                        </Section>
+                    </Pane>
                     <Pane id="goals" active={active}>
                         <Section
                             title="Goals"
@@ -554,6 +576,66 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                 </Section>
             </Pane>
         </form>
+    );
+}
+
+interface Rejected {
+    reason: string;
+    today: number;
+    week: number;
+    month: number;
+}
+
+const REASONS: Record<string, [name: string, text: string]> = {
+    bot: ['Bots', 'The browser said that it is a bot or a program, or it did not say its name.'],
+    excluded: ['Excluded', 'The address or the page is in the lists of “Exclude and keep”.'],
+    'unknown-site': ['Before the site was here', 'The script sent these events before you added the site to Plume.'],
+};
+
+function RejectedEvents({ rows }: { rows: Rejected[] }) {
+    if (rows.length === 0) {
+        return <p className="text-muted-foreground text-sm">Plume rejected no events in the last 30 days.</p>;
+    }
+
+    return (
+        <>
+            <table className="w-full text-sm">
+                <thead className="text-muted-foreground text-left">
+                    <tr className="border-b">
+                        <th scope="col" className="py-2 pr-3 font-medium">
+                            Reason
+                        </th>
+                        {['Today', '7 days', '30 days'].map((name) => (
+                            <th key={name} scope="col" className="py-2 pl-3 text-right font-medium whitespace-nowrap">
+                                {name}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y">
+                    {rows.map(({ reason, today, week, month }) => {
+                        const [name, text] = REASONS[reason] ?? [reason, ''];
+
+                        return (
+                            <tr key={reason}>
+                                <th scope="row" className="py-2.5 pr-3 text-left font-normal">
+                                    <span className="font-medium">{name}</span>
+                                    <span className="text-muted-foreground block">{text}</span>
+                                </th>
+                                {[today, week, month].map((count, index) => (
+                                    <td key={index} className="py-2.5 pl-3 text-right align-top tabular-nums">
+                                        {formatMetric('events', count, true)}
+                                    </td>
+                                ))}
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+            <p className="text-muted-foreground text-sm">
+                Plume keeps only these numbers. It does not keep the address or the browser of a rejected event.
+            </p>
+        </>
     );
 }
 

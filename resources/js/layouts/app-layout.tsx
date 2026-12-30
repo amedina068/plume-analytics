@@ -1,5 +1,15 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDown, CircleHelp, CircleUser, Globe, LogOut, Search, Settings, Users } from 'lucide-react';
+import {
+    ChevronsUpDown,
+    CircleArrowUp,
+    CircleHelp,
+    CircleUser,
+    Globe,
+    LogOut,
+    Search,
+    Settings,
+    Users,
+} from 'lucide-react';
 import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { SessionEnded } from '@/components/session-ended';
@@ -35,8 +45,8 @@ interface Props {
 }
 
 export default function AppLayout({ children, rail, bare }: Props) {
-    const page = usePage<{ user: string | null; admin: boolean }>();
-    const { user, admin } = page.props;
+    const page = usePage<{ user: string | null; admin: boolean; update: string | null }>();
+    const { user, admin, update } = page.props;
     const message = page.flash.toast;
 
     useEffect(() => rememberSession(user), [user]);
@@ -126,7 +136,19 @@ export default function AppLayout({ children, rail, bare }: Props) {
                             </nav>
                         ))}
                 </div>
-                {user ? <UserMenu user={user} admin={admin} className="w-full justify-start border" /> : <LogIn />}
+                <div className="grid gap-2">
+                    {update && (
+                        <a
+                            href={releaseUrl(update)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring flex min-h-8 items-center gap-2 rounded-md px-2 text-sm outline-hidden focus-visible:ring-2"
+                        >
+                            <CircleArrowUp className="size-4" aria-hidden /> Plume {update} is available
+                        </a>
+                    )}
+                    {user ? <UserMenu user={user} admin={admin} className="w-full justify-start border" /> : <LogIn />}
+                </div>
             </aside>
             <div className="mx-auto w-full max-w-[82rem] px-4 pb-16 sm:px-6 lg:px-8 lg:pt-1">
                 <header className="flex h-16 items-center justify-between lg:hidden">
@@ -177,7 +199,12 @@ function LogIn() {
     );
 }
 
+/** The notes of a release tell how to update. */
+const releaseUrl = (version: string) => `https://github.com/amedina068/plume-analytics/releases/tag/v${version}`;
+
 function UserMenu({ user, admin, className }: { user: string; admin: boolean; className?: string }) {
+    const { version, update } = usePage<{ version: string | null; update: string | null }>().props;
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -209,6 +236,15 @@ function UserMenu({ user, admin, className }: { user: string; admin: boolean; cl
                 <DropdownMenuItem onSelect={() => router.post('/logout', {}, { onStart: endSession })}>
                     <LogOut /> Log out
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {update && (
+                    <DropdownMenuItem asChild>
+                        <a href={releaseUrl(update)} target="_blank" rel="noreferrer">
+                            <CircleArrowUp /> Plume {update} is available
+                        </a>
+                    </DropdownMenuItem>
+                )}
+                <p className="text-muted-foreground px-2 py-1.5 text-xs">Plume {version}</p>
             </DropdownMenuContent>
         </DropdownMenu>
     );

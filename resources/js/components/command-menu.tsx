@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { Command, useCommandState } from 'cmdk';
 import { Calendar, Globe, Layers, Settings, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { SiteIcon } from '@/components/dashboard/mark';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PERIODS } from '@/lib/dashboard';
 
@@ -83,7 +84,9 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                             </Command.Group>
                         )}
                         <Command.Group heading="Sites" className={group}>
-                            {sites.map((domain) => link(`/sites/${domain}`, <Globe />, domain))}
+                            {sites.map((domain) =>
+                                link(`/sites/${domain}`, <SiteIcon domain={domain} className="size-5" />, domain),
+                            )}
                             {sites.length > 1 && link('/all', <Layers />, 'All sites')}
                             {link('/', <Globe />, 'Sites')}
                         </Command.Group>

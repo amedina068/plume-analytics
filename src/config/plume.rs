@@ -13,9 +13,13 @@ pub struct Plume {
     #[env("GEOIP_DB")]
     pub geoip_db: Option<String>,
 
-    /// The file of the free country database of DB-IP. The server downloads it and replaces it each month.
+    /// The file of the free location database of DB-IP. The server downloads it and replaces it each month.
     #[env("GEOIP_DOWNLOAD")]
     pub geoip_download: Option<String>,
+
+    /// The value `false` downloads only the countries.
+    #[env("GEOIP_CITIES", default = true)]
+    pub geoip_cities: bool,
 
     /// The folder for a daily copy of the database.
     #[env("BACKUP_DIR")]
@@ -33,19 +37,31 @@ pub struct Plume {
     #[env("IMPORT_DIR")]
     pub import_dir: Option<String>,
 
+    /// The server asks GitHub for the newest version of Plume. `docker/plume` turns it on.
+    #[env("UPDATE_CHECK", default = false)]
+    pub update_check: bool,
+
+    /// The framework opens this database. `restore.rs` needs its path.
+    #[env("DATABASE_URL")]
+    pub database_url: Option<String>,
+
     #[env("TRUSTED_PROXIES")]
     pub trusted_proxies: Option<String>,
 }
 
 impl Plume {
-    /// The file that the server downloads. A file of the person in `GEOIP_DB` stops the download.
-    pub fn country_file(&self) -> Option<&str> {
-        let set = |path: &Option<String>| path.as_deref().is_some_and(|path| !path.is_empty());
-        if set(&self.geoip_db) || !set(&self.geoip_download) {
-            return None;
-        }
+    /// The location database that the server reads.
+    pub fn location_file(&self) -> Option<&str> {
+        [&self.geoip_db, &self.geoip_download]
+            .into_iter()
+            .filter_map(|path| path.as_deref())
+            .find(|path| !path.is_empty())
+    }
 
-        self.geoip_download.as_deref()
+    /// The file that the server downloads. A file of the person in `GEOIP_DB` stops the download.
+    pub fn downloaded_file(&self) -> Option<&str> {
+        self.location_file()
+            .filter(|_| self.geoip_db.as_deref().is_none_or(str::is_empty))
     }
 
     pub fn proxies(&self) -> Vec<String> {

@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Settings,
     WifiOff,
@@ -11,16 +11,23 @@ import {
     Target,
     Waypoints,
 } from 'lucide-react';
-import { Monogram } from '@/components/dashboard/mark';
+import { SiteIcon } from '@/components/dashboard/mark';
 import { useCallback, useEffect, useState } from 'react';
 import { Overview } from '@/components/dashboard/overview';
-import { DevicesPanel, DimensionPanel, type FunnelName, GoalsPanel, SourcesPanel } from '@/components/dashboard/panels';
+import {
+    DevicesPanel,
+    DimensionPanel,
+    type FunnelName,
+    GoalsPanel,
+    LocationsPanel,
+    SourcesPanel,
+} from '@/components/dashboard/panels';
 import { SiteMenu } from '@/components/dashboard/site-menu';
 import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/components/dashboard/toolbar';
 import { Welcome } from '@/components/dashboard/welcome';
 import { Button } from '@/components/ui/button';
 import AppLayout, { RailLink } from '@/layouts/app-layout';
-import { type Note, type Segment, type Site, useView } from '@/lib/dashboard';
+import { type Note, type SavedView, type Segment, type Site, useView } from '@/lib/dashboard';
 import { setCurrency } from '@/lib/format';
 
 interface Props {
@@ -30,12 +37,18 @@ interface Props {
     segments: Segment[];
     notes: Note[];
     has_data: boolean;
+    /** False if all the data comes from an import. */
+    has_visits: boolean;
     /** The first visit was today. The period of 28 days ends yesterday, so it has no data yet. */
     is_new: boolean;
+    /** The view that the person used last. A guest has none. */
+    last_view: SavedView | null;
     can_edit: boolean;
     has_searches: boolean;
     /** The countries come from the database of DB-IP. Its license needs a link on this page. */
     uses_db_ip: boolean;
+    /** The server has a database with regions and cities. */
+    has_cities: boolean;
     /** The sites that the person can open. A guest gets an empty list. */
     sites: string[];
     app_url: string;
@@ -53,16 +66,20 @@ function Dashboard({
     segments,
     notes,
     has_data,
+    has_visits,
     is_new,
+    last_view,
     can_edit,
     has_searches,
     uses_db_ip,
+    has_cities,
     sites,
     app_url,
 }: Props) {
     const site = { ...stored, revenue: has_revenue };
     setCurrency(site.currency);
-    const [view, change] = useView(is_new ? 'today' : '28d');
+    const { user } = usePage<{ user: string | null }>().props;
+    const [view, change] = useView({ isNew: is_new, saved: last_view, canSave: !!user });
     const { current, tick, offline, refresh } = useLive(site.base, has_data);
     const panel = { site, view, change, tick };
 
@@ -78,7 +95,7 @@ function Dashboard({
         >
             <Head title={site.domain} />
             <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-                <SiteMenu domain={site.domain} sites={sites} />
+                <SiteMenu domain={site.domain} sites={sites} hasIcon={!site.all && !site.base.startsWith('/share/')} />
                 {has_data && current !== null && (
                     <button
                         type="button"
@@ -127,6 +144,19 @@ function Dashboard({
                     </p>
                 )}
             </div>
+            {has_data && !has_visits && !current && can_edit && (
+                <p
+                    role="status"
+                    className="bg-accent mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md px-4 py-2 text-sm"
+                >
+                    <span className="min-w-0 flex-1">
+                        These numbers come from an import. The script on {site.domain} did not send a visit yet.
+                    </span>
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={`/sites/${site.domain}/settings#script`}>Get the script</Link>
+                    </Button>
+                </p>
+            )}
             {has_data ? (
                 <div className="grid gap-4 md:grid-cols-2 lg:gap-5 min-[84rem]:grid-cols-6">
                     <Overview
@@ -146,23 +176,11 @@ function Dashboard({
                         ]}
                         {...panel}
                     />
-                    <DimensionPanel
+                    <LocationsPanel
                         className="min-[84rem]:col-span-2"
-                        title="Locations"
-                        tabs={[
-                            ['country', 'Countries'],
-                            ['region', 'Regions'],
-                            ['city', 'Cities'],
-                        ]}
-                        footer={
-                            uses_db_ip && (
-                                <p className="text-muted-foreground mt-3 text-xs">
-                                    <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">
-                                        IP Geolocation by DB-IP
-                                    </a>
-                                </p>
-                            )
-                        }
+                        canEdit={can_edit}
+                        hasCities={has_cities}
+                        usesDbIp={uses_db_ip}
                         {...panel}
                     />
                     <DevicesPanel className="min-[84rem]:col-span-2" {...panel} />
@@ -222,7 +240,7 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
                         )}
                         {sites.slice(0, 12).map((name) => (
                             <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
-                                <Monogram name={name} className="size-5" />
+                                <SiteIcon domain={name} className="size-5" />
                                 <span className="truncate">{name}</span>
                             </RailLink>
                         ))}

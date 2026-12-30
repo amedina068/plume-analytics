@@ -3,6 +3,7 @@
 use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
+use crate::ingest::rejected;
 use crate::models::Site;
 use crate::stats;
 use crate::stats::range::Range;
@@ -20,6 +21,7 @@ pub fn first_kept_day(site: &Site) -> laravel::Result<Option<Date>> {
 }
 
 pub async fn run_due() -> laravel::Result<()> {
+    rejected::delete_old().await?;
     for site in Site::query().filter(Site::keep_months.gt(0)).get().await? {
         run(&site).await?;
     }

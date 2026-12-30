@@ -10,7 +10,7 @@ fn main() -> ExitCode {
         .nth(1)
         .is_some_and(|argument| argument == "--version" || argument == "-V")
     {
-        println!("Plume {}", env!("CARGO_PKG_VERSION"));
+        println!("Plume {}", app::updates::VERSION);
         return ExitCode::SUCCESS;
     }
 

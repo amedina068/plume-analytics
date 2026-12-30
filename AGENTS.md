@@ -13,6 +13,7 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 ## Map
 
 - `src/ingest/` — Turns one event into a visit row and an event row. It has the bot list, the sources and the visitor hash.
+- `src/ingest/geo.rs` and `mmdb.rs` — The location of an address. The city database has 125 MB, so `mmdb.rs` reads it from the disk. Do not load it into the memory.
 - `src/stats/` — The query engine. It merges `visits`, `events` and `imported`.
 - `src/stats/rollup.rs` — The daily and monthly totals. A tick in the server builds them. A query with a filter reads the visits instead. `tests/feature/rollup.rs` compares the two.
 - `src/stats/funnel.rs` and `src/stats/journey.rs` — The funnels and the journeys. They read the events in order.
@@ -24,6 +25,11 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 - `src/http/middleware/access.rs`, `people.rs`, `invitations.rs` — Roles and access. Put each new route in the correct group of `src/routes/web.rs`.
 - `src/search.rs` — The search terms of Google Search Console.
 - `src/alerts.rs`, `src/backup.rs`, `src/doctor.rs` — Traffic alerts, daily backups and the `doctor` command.
+- `src/restore.rs` — Examines a backup and prepares it. `docker/plume` moves the prepared file before the server starts.
+- `src/ingest/rejected.rs` — The number of events that Plume did not store. It must not keep data of a visitor.
+- `src/favicon.rs` — The icons of the sites. It must connect only to public addresses, because a person selects the domain.
+- `src/http/handlers/dashboard_views.rs` — The last view of a person. The server keeps it, because this project does not use browser storage.
+- `src/updates.rs` — Asks GitHub for the newest version. `docker/plume` turns it on.
 - `src/reports.rs` — Weekly and monthly emails. A tick in the server sends them.
 - `resources/js/components/dashboard/` — The dashboard. It posts the same query body as the API.
 - `resources/js/components/command-menu.tsx` — The menu of Ctrl+K. If you add a page, add it to this menu.

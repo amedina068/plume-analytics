@@ -10,6 +10,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The account page shows how to connect an AI agent to the MCP server, with the address of your server. After you create an API key, the command has the new key.
 
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- Regions and cities with no setup. The server downloads the free city database of DB-IP in place of the country database. After the update, the server does this at its first start. The file uses 125 MB of the disk. See [Locations](README.md#locations).
+- The variable `GEOIP_CITIES`. The value `false` downloads only the countries.
+- If Plume knows no region or no city, the dashboard tells you why. Before, the list had only the row `(not set)`.
+- The settings of a site show the rejected events of the last 30 days, with the reason: bots, excluded addresses and pages, and events from before you added the site. Plume keeps only the numbers.
+- An administrator sees the domains that send events, but that are not in Plume. A button adds the domain as a site.
+- `plume backup:restore` lists the backups of the server and of the bucket. With a name, it downloads the backup, looks for damage and prepares it. The next start of the server uses it and keeps the old database.
+- The menu shows the version of Plume. An administrator also sees when a newer version is available. The server asks GitHub for the newest version four times each day. To stop this request, set `UPDATE_CHECK=false`.
+- The dashboard opens with the period, the comparison, the metric and the interval that you used last. The server keeps them with your account. Thus, they are the same on each device. Plume does not keep the filters or fixed dates.
+- Each site shows its own icon. The server gets the icon from the site and keeps a copy. No other service learns the names of your sites.
+
+### Changed
+
+- The card of each site shows the visitors of today, the visitors of the 28 days before and a line with each day. Before, it showed the last 24 hours and it ignored the imported history.
+- If a site has only imported data, the card and the dashboard tell you that the script did not send a visit yet.
+- The chart is a line with a light area below it. A thinner gray line shows the comparison period, and a dotted line shows a period that is not complete. The cards of the sites also show a line.
+- The server reads the location database from the disk. The database adds less than 1 MB to the memory of the server. In version 0.7.1, it added 8 MB.
+- Plume does not store the district that DB-IP adds to the name of a large city.
+- In the Docker image, the location database is the file `/data/dbip-lite.mmdb`.
+
+### Fixed
+
+- The chart by hour was empty for a day of the imported history, and the page gave no reason. The history has one total for each day and no hours. The dashboard now tells you this. If the day also has measured visits, the chart shows their hours.
+
 ## [0.7.1] - 2026-12-29
 
 ### Changed
@@ -186,7 +213,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/amedina068/plume-analytics/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/amedina068/plume-analytics/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/amedina068/plume-analytics/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/amedina068/plume-analytics/compare/v0.6.0...v0.6.1

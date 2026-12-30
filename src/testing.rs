@@ -21,6 +21,7 @@ pub fn configure() -> ApplicationBuilder {
             ("DATABASE_URL", "sqlite::memory:"),
             ("GEOIP_DB", ""),
             ("GEOIP_DOWNLOAD", ""),
+            ("GEOIP_CITIES", "true"),
             ("GOOGLE_CLIENT_ID", ""),
             ("OIDC_CLIENT_ID", ""),
             ("SSO_DOMAINS", ""),
@@ -33,6 +34,7 @@ pub fn configure() -> ApplicationBuilder {
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),
             ("TRUSTED_PROXIES", ""),
+            ("UPDATE_CHECK", "false"),
         ])
         .refresh_database()
 }
