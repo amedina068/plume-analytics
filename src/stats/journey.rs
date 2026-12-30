@@ -43,7 +43,7 @@ impl Path {
             .any(|step| step.len() > MAX_STEP || step.matches('*').count() > MAX_STARS)
         {
             return Err(format!(
-                "A step can have {MAX_STEP} bytes and {MAX_STARS} signs of the type *."
+                "A step can have a maximum of {MAX_STEP} bytes and {MAX_STARS} signs of the type *."
             ));
         }
 

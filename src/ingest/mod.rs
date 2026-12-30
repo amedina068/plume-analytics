@@ -161,7 +161,12 @@ impl NewVisit {
                 utm("utm_content"),
                 utm("utm_term"),
             ],
-            location: geo::locate(request, ip).await?,
+            // An engagement never makes a visit, so it needs no search in the location file.
+            location: if payload.name == "engagement" {
+                geo::Location::default()
+            } else {
+                geo::locate(request, ip).await?
+            },
             agent: agent::parse(user_agent),
         })
     }

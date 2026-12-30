@@ -143,6 +143,9 @@ pub async fn run_due() -> laravel::Result<()> {
 
 /// If the download fails, the server keeps the file that it has.
 pub async fn update(path: &Path, cities: bool) -> laravel::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
     let part = path.with_extension("tmp");
     // The server can stop in the middle of a download.
     if part.exists() {

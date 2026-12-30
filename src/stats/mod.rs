@@ -168,20 +168,28 @@ pub async fn run_all(sites: &[Site], body: Body) -> laravel::Result<Result<Repor
         Err(message) => return Ok(Err(message)),
     };
 
-    let _turn = turn().await?;
-    let mut report = execute(&parts).await?;
+    // An incorrect comparison must not wait for the first report.
+    let mut before = Vec::new();
     if let Some(mode) = &body.comparison() {
-        for (_, query) in &mut parts {
+        for (_, query) in &parts {
             let has_time = query
                 .dimensions
                 .iter()
                 .any(|dimension| matches!(dimension, Dimension::Time(_)));
-            query.range = match query.range.compared(mode) {
+            before.push(match query.range.compared(mode) {
                 // A chart shows the complete day before.
                 Ok(range) if has_time => range,
                 Ok(range) => range.until_same_time(&query.range, now),
                 Err(message) => return Ok(Err(message)),
-            };
+            });
+        }
+    }
+
+    let _turn = turn().await?;
+    let mut report = execute(&parts).await?;
+    if body.comparison().is_some() {
+        for ((_, query), range) in parts.iter_mut().zip(before) {
+            query.range = range;
         }
         report.comparison = Some(Box::new(execute(&parts).await?));
     }

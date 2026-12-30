@@ -276,3 +276,17 @@ fn a_damaged_file_gives_an_error() {
     }
     delete_folder(&path).expect("no folder");
 }
+
+#[laravel::test]
+async fn the_download_makes_its_folder(_app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with("*city-lite*", client::response().body(packed(CITIES)?));
+    let folder = folder();
+    let path = folder.join("new/locations.mmdb");
+
+    geo::update(&path, true).await?;
+
+    assert!(path.exists());
+    fs::remove_dir_all(&folder)?;
+
+    Ok(())
+}

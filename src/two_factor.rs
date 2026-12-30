@@ -78,7 +78,9 @@ pub fn address(user: &User, secret: &str) -> String {
 
 /// Turn the second step on. Returns the recovery codes, or `None` when the code is wrong.
 pub async fn confirm(user: &User, code: &str) -> laravel::Result<Option<Vec<String>>> {
-    if is_on(user).await? || accept_code(user, code).await? != Answer::Accepted {
+    // Many apps show the code as `123 456`.
+    let code: String = code.chars().filter(char::is_ascii_digit).collect();
+    if is_on(user).await? || accept_code(user, &code).await? != Answer::Accepted {
         return Ok(None);
     }
     let codes: Vec<String> = (0..RECOVERY_CODES)

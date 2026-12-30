@@ -93,7 +93,13 @@ async fn a_person_turns_the_second_step_on_and_off(app: Application) -> laravel:
         .assert_invalid(&["code"]);
     assert!(!two_factor::is_on(&user).await?);
 
-    turn_on(&user).await?;
+    // Many apps show a space in the middle of the code.
+    let sent = code(&two_factor::start(&user).await?);
+    app.put("/account/two-factor")
+        .acting_as(&user)
+        .form(json!({ "code": format!("{} {}", &sent[..3], &sent[3..]) }))
+        .await
+        .assert_valid(&["code"]);
     assert!(two_factor::is_on(&user).await?);
     // A new secret must not replace the secret in use.
     let other = two_factor::start(&user).await?;

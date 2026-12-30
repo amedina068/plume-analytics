@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use app::models::{Site, User};
 use laravel::http::client::{self, Attachment, Request};
 use laravel::testing::prelude::*;
@@ -9,7 +11,8 @@ use crate::google_key;
 async fn the_dashboard_shows_the_terms_of_search_console(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     let site = Site::factory().public().create().await?;
-    let property = format!("sc-domain:{}", site.domain);
+    let properties = Arc::new(Mutex::new(vec![format!("sc-domain:{}", site.domain)]));
+    let known = properties.clone();
     let _http = client::fake()
         .with("oauth2.googleapis.com/*", json!({ "access_token": "secret" }))
         .with("*/searchAnalytics/query", |request: &Request| {
@@ -20,10 +23,15 @@ async fn the_dashboard_shows_the_terms_of_search_console(app: Application) -> la
                 "clicks": 3.0, "impressions": 40.0, "ctr": 0.075, "position": 4.26,
             }] })
         })
-        .with(
-            "*/webmasters/v3/sites",
-            json!({ "siteEntry": [{ "siteUrl": property, "permissionLevel": "siteOwner" }] }),
-        );
+        .with("*/webmasters/v3/sites", move |_: &Request| {
+            let entries: Vec<Value> = known
+                .lock()
+                .expect("the list")
+                .iter()
+                .map(|property| json!({ "siteUrl": property, "permissionLevel": "siteOwner" }))
+                .collect();
+            json!({ "siteEntry": entries })
+        });
     let url = format!("/sites/{}/searches", site.domain);
     let query = |filters: Value| json!({ "metrics": ["visitors"], "period": "28d", "filters": filters });
 
@@ -63,6 +71,22 @@ async fn the_dashboard_shows_the_terms_of_search_console(app: Application) -> la
         .json(query(json!([["country", "is", ["MX"]]])))
         .await
         .assert_bad_request();
+
+    // The list of the properties stays in memory, but a new property must not wait until its end.
+    let other = Site::factory().create().await?;
+    let search = async || {
+        app.post(format!("/sites/{}/searches", other.domain))
+            .acting_as(&admin)
+            .json(query(json!([])))
+            .await
+    };
+    search().await.assert_bad_request();
+    properties
+        .lock()
+        .expect("the list")
+        .push(format!("sc-domain:{}", other.domain));
+    app.travel(2.minutes());
+    search().await.assert_ok();
 
     Ok(())
 }
