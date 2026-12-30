@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod exclude;
 pub mod geo;
+pub mod mmdb;
 pub mod payload;
 pub mod rejected;
 pub mod source;
@@ -84,7 +85,7 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
             }
             continue;
         }
-        let visit = NewVisit::new(request, payload, user_agent, ip);
+        let visit = NewVisit::new(request, payload, user_agent, ip).await?;
         let identity = format!("{user_agent}{ip}{}", site.domain);
 
         let saved = db::transaction(async |tx| save(tx, &site, payload, &visit, &identity).await).await?;
@@ -108,7 +109,7 @@ struct NewVisit {
 }
 
 impl NewVisit {
-    fn new(request: &Request, payload: &Payload, user_agent: &str, ip: IpAddr) -> Self {
+    async fn new(request: &Request, payload: &Payload, user_agent: &str, ip: IpAddr) -> laravel::Result<Self> {
         let tag = ["utm_source", "source", "ref"]
             .iter()
             .find_map(|name| payload.query(name));
@@ -121,7 +122,7 @@ impl NewVisit {
             .unwrap_or_else(|| if paid { "cpc" } else { "" }.to_owned());
         let campaign = utm("utm_campaign");
 
-        Self {
+        Ok(Self {
             channel: source::channel(&referral.source, &medium, &campaign),
             source: referral.source,
             referrer: referral.referrer,
@@ -132,9 +133,9 @@ impl NewVisit {
                 utm("utm_content"),
                 utm("utm_term"),
             ],
-            location: geo::locate(request, ip),
+            location: geo::locate(request, ip).await?,
             agent: agent::parse(user_agent),
-        }
+        })
     }
 }
 

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Regions and cities with no setup. The server downloads the free city database of DB-IP in place of the country database. After the update, the server does this at its first start. The file uses 125 MB of the disk. See [Locations](README.md#locations).
+- The variable `GEOIP_CITIES`. The value `false` downloads only the countries.
+- If Plume knows no region or no city, the dashboard tells you why. Before, the list had only the row `(not set)`.
 - The settings of a site show the rejected events of the last 30 days, with the reason: bots, excluded addresses and pages, and events from before you added the site. Plume keeps only the numbers.
 - An administrator sees the domains that send events, but that are not in Plume. A button adds the domain as a site.
 - `plume backup:restore` lists the backups of the server and of the bucket. With a name, it downloads the backup, looks for damage and prepares it. The next start of the server uses it and keeps the old database.
@@ -20,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The card of each site shows the visitors of today, the visitors of the 28 days before and a line with each day. Before, it showed the last 24 hours and it ignored the imported history.
 - If a site has only imported data, the card and the dashboard tell you that the script did not send a visit yet.
 - The chart is a line with a light area below it. A thinner gray line shows the comparison period, and a dotted line shows a period that is not complete. The cards of the sites also show a line.
+- The server reads the location database from the disk. The database adds less than 1 MB to the memory of the server. In version 0.7.1, it added 8 MB.
+- Plume does not store the district that DB-IP adds to the name of a large city.
+- In the Docker image, the location database is the file `/data/dbip-lite.mmdb`.
 
 ### Fixed
 

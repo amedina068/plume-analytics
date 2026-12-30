@@ -3356,6 +3356,7 @@ dependencies = [
  "maxminddb",
  "mimalloc",
  "qrcode 0.15.0",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

@@ -189,6 +189,7 @@ pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::
             can_edit,
             has_searches,
             uses_db_ip => geo::uses_db_ip(),
+            has_cities => geo::has_cities(),
             sites,
             app_url,
         },

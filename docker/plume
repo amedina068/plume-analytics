@@ -20,8 +20,12 @@ export DATABASE_URL="${DATABASE_URL:-sqlite://$database?mode=rwc&journal_mode=wa
 if [ -z "${GEOIP_DB:-}" ] && [ -f /data/geoip.mmdb ]; then
     export GEOIP_DB=/data/geoip.mmdb
 fi
-# The server downloads the free country database of DB-IP to this file. An empty value stops the download.
-export GEOIP_DOWNLOAD="${GEOIP_DOWNLOAD-/data/dbip-country-lite.mmdb}"
+# Version 0.7 downloaded only the countries. The server uses them until it has the cities.
+if [ -z "${GEOIP_DOWNLOAD+set}" ] && [ -f /data/dbip-country-lite.mmdb ] && [ ! -e /data/dbip-lite.mmdb ]; then
+    mv /data/dbip-country-lite.mmdb /data/dbip-lite.mmdb
+fi
+# The server downloads the free location database of DB-IP to this file. An empty value stops the download.
+export GEOIP_DOWNLOAD="${GEOIP_DOWNLOAD-/data/dbip-lite.mmdb}"
 
 # The server asks GitHub for the newest version of Plume. The value `false` stops this request.
 export UPDATE_CHECK="${UPDATE_CHECK:-true}"

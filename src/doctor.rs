@@ -6,6 +6,7 @@ use std::time::{Duration, SystemTime};
 use laravel::db;
 
 use crate::config::plume::Plume;
+use crate::ingest::geo::Edition;
 use crate::models::{Site, User};
 use crate::{backup, ingest};
 
@@ -32,17 +33,25 @@ pub async fn examine() -> laravel::Result<Vec<Finding>> {
 
     if let Some(path) = plume.geoip_db.as_deref().filter(|path| !path.is_empty()) {
         findings.push(match ingest::geo::check(path) {
-            Ok(()) => Good("The location database opens.".to_owned()),
+            Ok(_) => Good("The location database opens.".to_owned()),
             Err(error) => Problem(format!("The file of GEOIP_DB does not open: {error}.")),
         });
-    } else if let Some(path) = plume.country_file() {
+    } else if let Some(path) = plume.downloaded_file() {
         findings.push(match ingest::geo::check(path) {
-            Ok(()) => Good("The country database of DB-IP opens.".to_owned()),
-            Err(_) if !Path::new(path).exists() => Warning(
-                "The country database is missing. The server downloads it from download.db-ip.com at its start."
+            Ok(Edition::Cities) => Good("The city database of DB-IP opens.".to_owned()),
+            Ok(Edition::Countries) if plume.geoip_cities => Warning(
+                "The server has only the country database, so new visits have no region and no city. The server \
+                 downloads the city database when the disk has 500 MB of free space."
                     .to_owned(),
             ),
-            Err(error) => Problem(format!("The country database does not open: {error}. Delete {path}.")),
+            Ok(Edition::Countries) => Good("The country database of DB-IP opens.".to_owned()),
+            Err(_) if !Path::new(path).exists() => Warning(
+                "The location database is missing. The server downloads it from download.db-ip.com at its start."
+                    .to_owned(),
+            ),
+            Err(error) => Problem(format!(
+                "The location database does not open: {error}. The server downloads it again in less than one hour."
+            )),
         });
     } else {
         findings.push(Warning(

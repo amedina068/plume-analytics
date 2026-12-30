@@ -14,7 +14,14 @@ import {
 import { SiteIcon } from '@/components/dashboard/mark';
 import { useCallback, useEffect, useState } from 'react';
 import { Overview } from '@/components/dashboard/overview';
-import { DevicesPanel, DimensionPanel, type FunnelName, GoalsPanel, SourcesPanel } from '@/components/dashboard/panels';
+import {
+    DevicesPanel,
+    DimensionPanel,
+    type FunnelName,
+    GoalsPanel,
+    LocationsPanel,
+    SourcesPanel,
+} from '@/components/dashboard/panels';
 import { SiteMenu } from '@/components/dashboard/site-menu';
 import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/components/dashboard/toolbar';
 import { Welcome } from '@/components/dashboard/welcome';
@@ -40,6 +47,8 @@ interface Props {
     has_searches: boolean;
     /** The countries come from the database of DB-IP. Its license needs a link on this page. */
     uses_db_ip: boolean;
+    /** The server has a database with regions and cities. */
+    has_cities: boolean;
     /** The sites that the person can open. A guest gets an empty list. */
     sites: string[];
     app_url: string;
@@ -63,6 +72,7 @@ function Dashboard({
     can_edit,
     has_searches,
     uses_db_ip,
+    has_cities,
     sites,
     app_url,
 }: Props) {
@@ -166,23 +176,11 @@ function Dashboard({
                         ]}
                         {...panel}
                     />
-                    <DimensionPanel
+                    <LocationsPanel
                         className="min-[84rem]:col-span-2"
-                        title="Locations"
-                        tabs={[
-                            ['country', 'Countries'],
-                            ['region', 'Regions'],
-                            ['city', 'Cities'],
-                        ]}
-                        footer={
-                            uses_db_ip && (
-                                <p className="text-muted-foreground mt-3 text-xs">
-                                    <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">
-                                        IP Geolocation by DB-IP
-                                    </a>
-                                </p>
-                            )
-                        }
+                        canEdit={can_edit}
+                        hasCities={has_cities}
+                        usesDbIp={uses_db_ip}
                         {...panel}
                     />
                     <DevicesPanel className="min-[84rem]:col-span-2" {...panel} />

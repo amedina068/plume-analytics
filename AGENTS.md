@@ -13,6 +13,7 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 ## Map
 
 - `src/ingest/` — Turns one event into a visit row and an event row. It has the bot list, the sources and the visitor hash.
+- `src/ingest/geo.rs` and `mmdb.rs` — The location of an address. The city database has 125 MB, so `mmdb.rs` reads it from the disk. Do not load it into the memory.
 - `src/stats/` — The query engine. It merges `visits`, `events` and `imported`.
 - `src/stats/rollup.rs` — The daily and monthly totals. A tick in the server builds them. A query with a filter reads the visits instead. `tests/feature/rollup.rs` compares the two.
 - `src/stats/funnel.rs` and `src/stats/journey.rs` — The funnels and the journeys. They read the events in order.
