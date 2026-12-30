@@ -262,7 +262,7 @@ async function reports() {
         for (const limit of limits) {
             const facts = { events, disk_gb, cpus: limit[0], memory: limit[1] };
             // The last case has a filter, so it reads the visits and not the totals.
-            const country = [['is', 'country', ['MX']]];
+            const country = [['country', 'is', ['MX']]];
             for (const [range, filters] of [['28d'], ['12mo'], ['all'], ['28d', country], ['12mo', country]]) {
                 await start(limit);
                 spawnSync('sudo', ['sh', '-c', 'sync; echo 3 > /proc/sys/vm/drop_caches']);

@@ -23,15 +23,22 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-Usage: install.sh [--domain=<host>] [--proxy] [--non-interactive] [--dry-run]
+Usage: install.sh [--domain=<host>] [--proxy] [--non-interactive] [--dry-run] [--help]
 
   --domain=<host>      Use this domain with automatic HTTPS on the ports 80 and 443.
-  --proxy              Another web server handles HTTPS. Listen on 127.0.0.1 only.
+  --proxy              Another web server handles HTTPS. Listen on 127.0.0.1 only. It needs --domain.
   --non-interactive    Ask nothing. With no domain, install for localhost.
   --dry-run            Print the docker commands. Change nothing.
+  --help               Show this help.
 
-Variables: APP_DOMAIN, PLUME_VERSION, PLUME_PORT, PLUME_CONTAINER, PLUME_VOLUME,
-PLUME_ENV_FILE, PLUME_IMAGE
+Environment variables:
+  APP_DOMAIN           The same as --domain.
+  PLUME_VERSION        The image tag. Default: latest
+  PLUME_PORT           The local port with --proxy or for localhost. Default: 8080
+  PLUME_CONTAINER      The container name. Default: plume
+  PLUME_VOLUME         The volume name. Default: plume
+  PLUME_ENV_FILE       A file with more variables for the container, for example MAIL_MAILER.
+  PLUME_IMAGE          The image. Default: ghcr.io/amedina068/plume-analytics
 HELP
 }
 
@@ -73,6 +80,11 @@ main() {
         fail "--proxy needs a domain." "Add --domain=stats.example.com."
     fi
 
+    # Docker reads this file only after the old container stops.
+    if [[ -n "${PLUME_ENV_FILE:-}" && ! -r "$PLUME_ENV_FILE" ]]; then
+        fail "Could not read the file $PLUME_ENV_FILE of PLUME_ENV_FILE." "Use the path of a file that you can read."
+    fi
+
     # Version 0.1.0 had the name Birdhide. Continue with its volume, and replace its container.
     if [[ -z "${PLUME_VOLUME:-}" ]] && has volume birdhide && ! has volume plume; then
         volume=birdhide
@@ -99,8 +111,15 @@ main() {
 
     if [[ "$dry_run" == true ]]; then
         echo "docker pull $image"
-        echo "docker rm --force ${previous:-$container}"
-        echo "docker ${arguments[*]}"
+        local running="${previous:-$container}"
+        if has container "$running"; then
+            echo "docker stop $running"
+            echo "docker rename $running $container-old"
+            echo "docker ${arguments[*]}"
+            echo "docker rm $container-old"
+        else
+            echo "docker ${arguments[*]}"
+        fi
         exit 0
     fi
 
@@ -131,9 +150,11 @@ main() {
     echo
     echo "Plume is ready: $url"
     local setup
-    setup="$(docker exec "$container" plume setup:url)"
-    [[ "$setup" == http* ]] && echo "Create your account: $setup"
-    return 0
+    if ! setup="$(docker exec "$container" plume setup:url)"; then
+        echo "Plume did not give the address of the setup page. Run: docker exec $container plume doctor" >&2
+    elif [[ "$setup" == http* ]]; then
+        echo "Create your account: $setup"
+    fi
 }
 
 has() {
