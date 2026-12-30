@@ -174,7 +174,7 @@ export function Monogram({ name, className }: { name: string; className?: string
             style={{ background: `oklch(0.9 0.06 ${hue})`, color: `oklch(0.36 0.09 ${hue})` }}
             aria-hidden
         >
-            {host.charAt(0)}
+            {Array.from(host)[0]}
         </span>
     );
 }

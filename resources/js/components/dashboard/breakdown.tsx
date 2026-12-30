@@ -95,7 +95,7 @@ export function Breakdown({
             />
             {(data.meta.total_rows ?? 0) > data.results.length && (
                 <Button variant="ghost" size="sm" className="mt-3 -ml-2.5 self-start" onClick={() => setOpen(true)}>
-                    <Expand /> Show all {data.meta.total_rows}
+                    <Expand /> Show all {formatMetric('visitors', data.meta.total_rows, true)}
                 </Button>
             )}
             {open && (
@@ -129,7 +129,10 @@ const HEADINGS: Record<string, string> = {
     group_conversion_rate: 'Conversion',
 };
 
-function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
+/** The server never sends more rows than this. */
+const MAX_ROWS = 10_000;
+
+export function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
     const max = Math.max(...rows.map((row) => row.metrics[0] ?? 0), 1);
 
     return (
@@ -166,13 +169,14 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                         return `${METRICS[metric]} ${text}`;
                     });
                     const page = ['page', 'entry_page', 'exit_page'].includes(dimension);
+                    const label = page ? <Path text={name} /> : name;
                     return (
                         <Fragment key={value}>
                             <tr
                                 className={cn('group border-b', onSelect && 'cursor-pointer')}
                                 onClick={() => onSelect?.(value)}
                             >
-                                <td>
+                                <th scope="row" className="text-left font-normal">
                                     <div className="relative flex items-center">
                                         <span
                                             className="bg-bar absolute -bottom-px left-0 h-[3px]"
@@ -186,14 +190,22 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                                 <Mark dimension={dimension} value={name} />
                                             )}
                                         </span>
-                                        <button
-                                            type="button"
-                                            title={name}
-                                            disabled={!onSelect}
-                                            className="enabled:hover:underline focus-visible:ring-ring relative min-w-0 my-2 rounded-sm pr-2 text-left outline-hidden focus-visible:ring-2 line-clamp-2 wrap-anywhere pointer-coarse:line-clamp-6 pointer-coarse:min-h-11"
-                                        >
-                                            {page ? <Path text={name} /> : name}
-                                        </button>
+                                        {onSelect ? (
+                                            <button
+                                                type="button"
+                                                title={name}
+                                                className="hover:underline focus-visible:ring-ring rounded-sm outline-hidden focus-visible:ring-2 pointer-coarse:min-h-11 relative min-w-0 my-2 pr-2 text-left line-clamp-2 wrap-anywhere pointer-coarse:line-clamp-6"
+                                            >
+                                                {label}
+                                            </button>
+                                        ) : (
+                                            <span
+                                                title={name}
+                                                className="relative min-w-0 my-2 pr-2 text-left line-clamp-2 wrap-anywhere pointer-coarse:line-clamp-6"
+                                            >
+                                                {label}
+                                            </span>
+                                        )}
                                         {/* An imported value such as `@other.example` makes a link to another host. */}
                                         {page && !site.all && value.startsWith('/') && (
                                             <a
@@ -208,7 +220,7 @@ function Rows({ rows, dimension, metrics, site, onSelect }: RowsProps) {
                                             </a>
                                         )}
                                     </div>
-                                </td>
+                                </th>
                                 {row.metrics.map((metric, index) => (
                                     <td
                                         key={metrics[index]}
@@ -274,7 +286,7 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
         by: [dimension],
         filters: [...view.filters, ...filters],
     });
-    const text = search.toLowerCase();
+    const text = search.trim().toLowerCase();
     const rows = data?.results.filter((row) => valueName(dimension, row.dimensions[0]).toLowerCase().includes(text));
 
     function download() {
@@ -318,7 +330,12 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
                 <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:32rem)]:flex-none [@media(max-height:32rem)]:overflow-visible">
                     {error && <Failure error={error} retry={retry} />}
                     {!data && !error && <Skeleton className="h-64" />}
-                    {rows && (
+                    {rows && rows.length === 0 && (
+                        <p role="status" className="text-muted-foreground py-16 text-center text-sm">
+                            {text ? 'No row has this text.' : 'No data for this period.'}
+                        </p>
+                    )}
+                    {rows && rows.length > 0 && (
                         <Rows
                             rows={rows.slice(0, 500)}
                             dimension={dimension}
@@ -329,7 +346,10 @@ function Details({ site, view, dimension, filters, fixed, onClose, onSelect }: D
                     )}
                     {rows && rows.length > 500 && (
                         <p className="text-muted-foreground py-3 text-center text-sm">
-                            The list shows the first 500 rows. The CSV file has all {rows.length} rows.
+                            The list shows the first 500 rows. The CSV file has{' '}
+                            {formatMetric('visitors', rows.length, true)} rows.
+                            {data?.results.length === MAX_ROWS &&
+                                ' This report has a maximum of 10,000 rows. To see other rows, add a filter.'}
                         </p>
                     )}
                 </div>

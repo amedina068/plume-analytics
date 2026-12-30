@@ -16,7 +16,10 @@ export function SiteMenu({ domain, sites, hasIcon }: { domain: string; sites: st
     if (sites.length < 2) {
         return (
             <h1 className="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight">
-                {icon} <span className="truncate">{domain}</span>
+                {icon}{' '}
+                <span className="truncate" title={domain}>
+                    {domain}
+                </span>
             </h1>
         );
     }
@@ -25,19 +28,26 @@ export function SiteMenu({ domain, sites, hasIcon }: { domain: string; sites: st
         <h1 className="-ml-2 min-w-0 text-lg font-semibold tracking-tight">
             <DropdownMenu>
                 <DropdownMenuTrigger className="hover:bg-accent focus-visible:ring-ring flex max-w-full pointer-coarse:min-h-11 items-center gap-1.5 rounded-md px-2 py-1 outline-hidden focus-visible:ring-2">
-                    {icon} <span className="truncate">{domain}</span>
+                    {icon}{' '}
+                    <span className="truncate" title={domain}>
+                        {domain}
+                    </span>
                     <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
                     <span className="sr-only">Change the site</span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="max-h-96 max-w-[calc(100vw-2rem)] min-w-56">
                     <DropdownMenuItem asChild>
-                        <Link href="/all">All sites {domain === 'All sites' && <Check className="ml-auto" />}</Link>
+                        <Link href="/all" aria-current={domain === 'All sites' ? 'page' : undefined}>
+                            All sites {domain === 'All sites' && <Check className="ml-auto" />}
+                        </Link>
                     </DropdownMenuItem>
                     {sites.map((name) => (
                         <DropdownMenuItem key={name} asChild>
-                            <Link href={`/sites/${name}`}>
+                            <Link href={`/sites/${name}`} aria-current={name === domain ? 'page' : undefined}>
                                 <SiteIcon domain={name} className="size-5" />
-                                <span className="truncate">{name}</span>
+                                <span className="truncate" title={name}>
+                                    {name}
+                                </span>
                                 {name === domain && <Check className="ml-auto" />}
                             </Link>
                         </DropdownMenuItem>

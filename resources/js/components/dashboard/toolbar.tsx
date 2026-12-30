@@ -36,7 +36,16 @@ interface Props {
     change: (view: Partial<View>) => void;
 }
 
-export function PeriodMenu({ view, change }: Props) {
+function Selected() {
+    return (
+        <>
+            <span className="sr-only">, selected</span>
+            <Check className="ml-auto" />
+        </>
+    );
+}
+
+export function PeriodMenu({ view, change, timezone }: Props & { timezone: string }) {
     const [custom, setCustom] = useState(false);
     const name =
         view.period === 'custom'
@@ -62,18 +71,18 @@ export function PeriodMenu({ view, change }: Props) {
                     {PERIODS.map(([key, label]) => (
                         <DropdownMenuItem key={key} onSelect={() => change({ period: key })}>
                             {label}
-                            {view.period === key && <Check className="ml-auto" />}
+                            {view.period === key && <Selected />}
                         </DropdownMenuItem>
                     ))}
                     <DropdownMenuItem onSelect={() => setCustom(true)}>
-                        Select dates…{view.period === 'custom' && <Check className="ml-auto" />}
+                        Select dates…{view.period === 'custom' && <Selected />}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Compare with</DropdownMenuLabel>
                     {COMPARISONS.map(([key, label]) => (
                         <DropdownMenuItem key={key} onSelect={() => change({ comparison: key })}>
                             {label}
-                            {view.comparison === key && <Check className="ml-auto" />}
+                            {view.comparison === key && <Selected />}
                         </DropdownMenuItem>
                     ))}
                 </DropdownMenuContent>
@@ -92,6 +101,7 @@ export function PeriodMenu({ view, change }: Props) {
                     </DialogHeader>
                     <Suspense fallback={<div className="h-80 w-72 sm:w-[36rem]" />}>
                         <DateRange
+                            today={new Date().toLocaleDateString('sv', { timeZone: timezone })}
                             from={view.from}
                             to={view.to}
                             onSelect={(from, to) => {
@@ -146,7 +156,9 @@ export function SegmentMenu({ segments, change, settings }: SegmentMenuProps) {
             <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
                 {segments.map((segment) => (
                     <DropdownMenuItem key={segment.id} onSelect={() => change({ filters: segment.filters })}>
-                        <span className="truncate">{segment.name}</span>
+                        <span className="truncate" title={segment.name}>
+                            {segment.name}
+                        </span>
                     </DropdownMenuItem>
                 ))}
                 {settings && (
@@ -164,7 +176,7 @@ export function SegmentMenu({ segments, change, settings }: SegmentMenuProps) {
 
 export function SaveSegment({ site, view }: { site: Site; view: View }) {
     const [open, setOpen] = useState(false);
-    const { data, setData, transform, post, processing, errors, reset } = useForm({ name: '' });
+    const { data, setData, transform, post, processing, errors, reset, clearErrors } = useForm({ name: '' });
     const messages = errors as Record<string, string | undefined>;
 
     function submit(event: FormEvent) {
@@ -181,7 +193,14 @@ export function SaveSegment({ site, view }: { site: Site; view: View }) {
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                reset();
+                clearErrors();
+            }}
+        >
             <DialogTrigger asChild>
                 <Button variant="ghost" size="sm">
                     <Bookmark /> Save as segment
@@ -197,6 +216,7 @@ export function SaveSegment({ site, view }: { site: Site; view: View }) {
                         label="Name"
                         value={data.name}
                         onChange={(event) => setData('name', event.target.value)}
+                        maxLength={100}
                         required
                         error={messages.name ?? messages.filters}
                     />
