@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
 ### Changed
 
 - The dashboard reads the number of current visitors each 10 seconds. Before, it read the number each minute. The number also loads again when you come back to the tab. The reports continue to load each minute.
@@ -224,7 +226,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/amedina068/plume-analytics/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/amedina068/plume-analytics/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/amedina068/plume-analytics/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/amedina068/plume-analytics/compare/v0.7.0...v0.7.1
