@@ -2,7 +2,7 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>The email operates</h1>
-    <p>This Plume server can send reports and alerts.</p>
+    <h1>Plume can send email</h1>
+    <p>The mailer of this server sent this test. The reports and the alerts use the same mailer.</p>
     {{ mail.button("Open Plume", url) }}
 {% endblock %}

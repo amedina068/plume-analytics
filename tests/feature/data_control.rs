@@ -2,6 +2,7 @@ use app::models::{Site, User};
 use app::retention;
 use app::stats::rollup;
 use laravel::db;
+use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
@@ -144,6 +145,46 @@ async fn a_site_with_a_limit_loses_only_its_old_data(app: Application) -> larave
     // The totals continue to agree after the next run.
     rollup::run(&site, None).await?;
     assert_eq!(totals(&site, json!([])).await?, kept);
+
+    Ok(())
+}
+
+/// The database refuses each change of the first site.
+#[laravel::test]
+async fn an_error_of_one_site_does_not_stop_the_work_for_the_others(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-01-10T12:00:00Z".parse::<Timestamp>()?);
+    let mut last = 0;
+    for _ in 0..2 {
+        let mut site = Site::factory().create().await?;
+        update!(site { keep_months: 1 }).await?;
+        Visitor::new(&app, &site, 1).view("/").await;
+        last = site.id;
+    }
+    app.travel_to("2026-05-20T12:00:00Z".parse::<Timestamp>()?);
+    db::query!(
+        "CREATE TRIGGER stop_daily BEFORE INSERT ON daily WHEN NEW.site_id = (SELECT MIN(id) FROM sites)
+         BEGIN SELECT RAISE(ABORT, 'stop'); END"
+    )
+    .unprepared()
+    .await?;
+    db::query!(
+        "CREATE TRIGGER stop_visits BEFORE DELETE ON visits WHEN OLD.site_id = (SELECT MIN(id) FROM sites)
+         BEGIN SELECT RAISE(ABORT, 'stop'); END"
+    )
+    .unprepared()
+    .await?;
+
+    rollup::run_due().await?;
+    let totals = db::query!("SELECT COUNT(*) FROM daily WHERE site_id = {last}")
+        .scalar::<i64>()
+        .await?;
+    assert!(totals > Some(0), "the second site has totals");
+
+    retention::run_due().await?;
+    let visits = db::query!("SELECT COUNT(*) FROM visits WHERE site_id = {last}")
+        .scalar::<i64>()
+        .await?;
+    assert_eq!(visits, Some(0), "the second site has no old visits");
 
     Ok(())
 }

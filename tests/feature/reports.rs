@@ -1,7 +1,9 @@
 use app::alerts::TrafficAlert;
 use app::models::{Segment, Site, User};
 use app::reports::TrafficReport;
+use laravel::db;
 use laravel::mail;
+use laravel::model::update;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -117,6 +119,40 @@ async fn an_alert_goes_out_one_time_in_twelve_hours(app: Application) -> laravel
     mail.assert_sent_where::<TrafficAlert>(|sent| {
         sent.html()
             .is_some_and(|html| html.contains("had 0 visitors in the last 12 hours"))
+    });
+
+    Ok(())
+}
+
+/// The database refuses the row of the first site, after its email.
+#[laravel::test]
+async fn an_error_of_one_site_does_not_stop_the_emails_of_the_others(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-03-16T09:00:00Z".parse::<laravel::time::Timestamp>()?);
+    for _ in 0..2 {
+        let mut site = Site::factory().create().await?;
+        update!(site {
+            weekly_to: "ana@a.test",
+            alert_to: "ana@a.test",
+            alert_above: 1
+        })
+        .await?;
+        Visitor::new(&app, &site, 1).view("/").await;
+    }
+    db::query!(
+        "CREATE TRIGGER stop BEFORE INSERT ON sent_reports WHEN NEW.site_id = (SELECT MIN(id) FROM sites)
+         BEGIN SELECT RAISE(ABORT, 'stop'); END"
+    )
+    .unprepared()
+    .await?;
+    let mail = mail::fake();
+
+    app.tick("email-reports").await?;
+    mail.assert_sent_times::<TrafficReport>(2);
+
+    app.tick("traffic-alerts").await?;
+    mail.assert_sent_times::<TrafficAlert>(2);
+    mail.assert_sent_where::<TrafficAlert>(|sent| {
+        sent.html().is_some_and(|html| html.contains("has 1 current visitor."))
     });
 
     Ok(())

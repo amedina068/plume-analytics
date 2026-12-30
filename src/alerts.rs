@@ -19,25 +19,39 @@ pub struct TrafficAlert {
 
 pub async fn send_due() -> laravel::Result<()> {
     for site in Site::query().filter(Site::alert_to.ne("")).get().await? {
-        if site.alert_above > 0 {
-            let current = stats::current_visitors(&site).await?;
-            if current >= site.alert_above {
-                let text = format!("The site has {current} current visitors.");
-                send(&site, "Traffic spike", text).await?;
-            }
-        }
-        if site.alert_below > 0
-            && let Some(visitors) = half_day_visitors(&site).await?
-            && visitors < site.alert_below
-        {
-            let text = format!(
-                "The site had {visitors} visitors in the last 12 hours. Make sure that the site and the script operate."
-            );
-            send(&site, "Traffic drop", text).await?;
+        // An error of one site must not stop the alerts of the other sites.
+        if let Err(error) = send_alerts(&site).await {
+            tracing::error!(site = %site.domain, %error, "The traffic alerts of a site did not go out.");
         }
     }
 
     Ok(())
+}
+
+async fn send_alerts(site: &Site) -> laravel::Result<()> {
+    if site.alert_above > 0 {
+        let current = stats::current_visitors(site).await?;
+        if current >= site.alert_above {
+            let text = format!("The site has {current} current {}.", visitors(current));
+            send(site, "Traffic spike", text).await?;
+        }
+    }
+    if site.alert_below > 0
+        && let Some(count) = half_day_visitors(site).await?
+        && count < site.alert_below
+    {
+        let text = format!(
+            "The site had {count} {} in the last 12 hours. Make sure that the site and the script operate.",
+            visitors(count)
+        );
+        send(site, "Traffic drop", text).await?;
+    }
+
+    Ok(())
+}
+
+fn visitors(count: i64) -> &'static str {
+    if count == 1 { "visitor" } else { "visitors" }
 }
 
 /// Returns `None` for a site that did not measure 12 hours yet.
@@ -59,7 +73,7 @@ async fn send(site: &Site, title: &str, text: String) -> laravel::Result<()> {
     let now = laravel::now().timestamp().as_second();
     let since = now - HALF_DAY;
     let app_url = laravel::config().app.url.to_string();
-    for email in reports::parse_recipients(&site.alert_to).unwrap_or_default() {
+    for email in reports::recipients(&site.alert_to) {
         let recent = db::query!(
             "SELECT 1 FROM sent_reports
              WHERE site_id = {id} AND email = {email} AND period LIKE {title} || '/%'
