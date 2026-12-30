@@ -95,7 +95,7 @@ If the number is `0`, run `docker exec plume plume doctor`. It prints the proble
 If the human wants to ask an AI agent about the visitors, connect the MCP server with the API key:
 
 ```sh
-claude mcp add --transport http plume https://stats.example.com/mcp --header "Authorization: Bearer $KEY"
+claude mcp add --scope user --transport http plume https://stats.example.com/mcp --header "Authorization: Bearer $KEY"
 ```
 
 ## Update
