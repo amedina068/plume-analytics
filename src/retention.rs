@@ -23,7 +23,10 @@ pub fn first_kept_day(site: &Site) -> laravel::Result<Option<Date>> {
 pub async fn run_due() -> laravel::Result<()> {
     rejected::delete_old().await?;
     for site in Site::query().filter(Site::keep_months.gt(0)).get().await? {
-        run(&site).await?;
+        // An error of one site must not stop the deletion for the other sites.
+        if let Err(error) = run(&site).await {
+            tracing::error!(site = %site.domain, %error, "The old data of a site was not deleted.");
+        }
     }
 
     Ok(())

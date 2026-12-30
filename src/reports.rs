@@ -13,7 +13,7 @@ use crate::stats;
 /// The local hour of the site from which a report can go out.
 const SEND_HOUR: i8 = 8;
 
-#[derive(Mailable)]
+#[derive(Clone, Mailable)]
 #[mail(subject = "{title}: {domain}")]
 pub struct TrafficReport {
     pub title: String,
@@ -43,46 +43,67 @@ pub struct List {
     pub rows: Vec<(String, i64)>,
 }
 
-/// Split a list of addresses. Returns `None` if one address is not valid.
-pub fn parse_recipients(text: &str) -> Option<Vec<String>> {
-    text.split([',', ' ', '\n'])
-        .map(str::trim)
+fn addresses(text: &str) -> impl Iterator<Item = Option<String>> {
+    text.split(|sign: char| sign.is_whitespace() || matches!(sign, ',' | ';'))
         .filter(|address| !address.is_empty())
         .map(|address| {
             let (name, host) = address.split_once('@')?;
-            let valid = !name.is_empty() && host.contains('.') && !address.contains(['<', '>', '"']);
+            let valid = !name.is_empty()
+                && host.contains('.')
+                && host.split('.').all(|label| !label.is_empty())
+                && !host.contains('@')
+                && !address.contains(['<', '>', '"']);
             valid.then(|| address.to_lowercase())
         })
-        .collect()
+}
+
+/// Split a list of addresses. Returns `None` if one address is not valid.
+pub fn parse_recipients(text: &str) -> Option<Vec<String>> {
+    addresses(text).collect()
+}
+
+/// The valid addresses of a stored list. An older version accepted some addresses that are not valid.
+pub fn recipients(text: &str) -> Vec<String> {
+    addresses(text).flatten().collect()
 }
 
 /// Send each report of today that did not go out yet. The table `sent_reports` prevents a second copy.
 pub async fn send_due() -> laravel::Result<()> {
     let sites = Site::query().get().await?;
     for site in sites {
-        let now = laravel::now().timestamp().to_zoned_datetime(site.tz());
-        if now.hour() < SEND_HOUR {
-            continue;
-        }
-        let today = now.date();
-        let yesterday = today.yesterday()?;
-        if today.weekday() == Weekday::Monday {
-            let first = today.checked_sub(7.days())?;
-            send(&site, "Weekly report", &site.weekly_to, first, yesterday).await?;
-        }
-        if today.day() == 1 {
-            let first = yesterday.first_of_month();
-            send(&site, "Monthly report", &site.monthly_to, first, yesterday).await?;
+        // An error of one site must not stop the reports of the other sites.
+        if let Err(error) = send_reports(&site).await {
+            tracing::error!(site = %site.domain, %error, "The email reports of a site did not go out.");
         }
     }
 
     Ok(())
 }
 
-async fn send(site: &Site, title: &str, recipients: &str, first: Date, last: Date) -> laravel::Result<()> {
+async fn send_reports(site: &Site) -> laravel::Result<()> {
+    let now = laravel::now().timestamp().to_zoned_datetime(site.tz());
+    if now.hour() < SEND_HOUR {
+        return Ok(());
+    }
+    let today = now.date();
+    let yesterday = today.yesterday()?;
+    if today.weekday() == Weekday::Monday {
+        let first = today.checked_sub(7.days())?;
+        send(site, "Weekly report", &site.weekly_to, first, yesterday).await?;
+    }
+    if today.day() == 1 {
+        let first = yesterday.first_of_month();
+        send(site, "Monthly report", &site.monthly_to, first, yesterday).await?;
+    }
+
+    Ok(())
+}
+
+async fn send(site: &Site, title: &str, list: &str, first: Date, last: Date) -> laravel::Result<()> {
     let period = format!("{first}/{last}");
     let site_id = site.id;
-    for email in parse_recipients(recipients).unwrap_or_default() {
+    let mut report = None;
+    for email in recipients(list) {
         let sent = db::query!(
             "SELECT 1 FROM sent_reports WHERE site_id = {site_id} AND period = {period} AND email = {email}"
         )
@@ -91,11 +112,13 @@ async fn send(site: &Site, title: &str, recipients: &str, first: Date, last: Dat
         if sent.is_some() {
             continue;
         }
+        // The numbers are the same for each address, so the server calculates them one time.
+        let report = match &report {
+            Some(report) => report,
+            None => report.insert(build(site, title, first, last).await?),
+        };
         // An error for one address must not stop the other reports. The next tick tries again.
-        if let Err(error) = mail::to(email.as_str())
-            .send(build(site, title, first, last).await?)
-            .await
-        {
+        if let Err(error) = mail::to(email.as_str()).send(report.clone()).await {
             tracing::error!(site = %site.domain, %error, "The email report did not go out.");
             continue;
         }
@@ -153,7 +176,7 @@ async fn build(site: &Site, title: &str, first: Date, last: Date) -> laravel::Re
             .map(|row| {
                 let visitors = row.metrics.first().and_then(Value::as_i64).unwrap_or(0);
                 // A visitor can write each text here. A short text has no space for a false message.
-                (row.dimensions.concat().chars().take(60).collect(), visitors)
+                (shorten(&row.dimensions.concat()), visitors)
             })
             .collect();
         lists.push(List { name, rows });
@@ -180,14 +203,60 @@ async fn run(site: &Site, body: Value) -> laravel::Result<stats::Report> {
         .map_err(laravel::Error::msg)
 }
 
+fn shorten(text: &str) -> String {
+    if text.chars().count() <= 60 {
+        return text.to_owned();
+    }
+
+    text.chars().take(59).chain(['…']).collect()
+}
+
 fn total(name: &'static str, now: Option<f64>, before: Option<f64>, rate: bool) -> Total {
     let unit = if rate { "%" } else { "" };
     let value = now.map_or_else(|| "–".to_owned(), |now| format!("{now}{unit}"));
+    // The sum with 0 changes `-0` to `0`.
+    let whole = |change: f64| change.round() + 0.0;
     let change = match (now, before) {
-        (Some(now), Some(before)) if rate => format!("{:+.0} points", now - before),
-        (Some(now), Some(before)) if before > 0.0 => format!("{:+.0}%", (now - before) / before * 100.0),
+        (Some(now), Some(before)) if rate => {
+            let points = whole(now - before);
+            format!("{points:+} {}", if points.abs() == 1.0 { "point" } else { "points" })
+        }
+        (Some(now), Some(before)) if before > 0.0 => format!("{:+}%", whole((now - before) / before * 100.0)),
         _ => String::new(),
     };
 
     Total { name, value, change }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_recipients, recipients, shorten, total};
+
+    #[test]
+    fn it_reads_a_list_of_addresses() {
+        assert_eq!(
+            parse_recipients("Ana@a.test; ben@b.test,\r\neva@c.test"),
+            Some(vec!["ana@a.test".into(), "ben@b.test".into(), "eva@c.test".into()])
+        );
+        for wrong in ["a@x@b.test", "a@.test", "a@b.", "a@b..test", "@b.test", "a@b"] {
+            assert_eq!(parse_recipients(wrong), None, "{wrong}");
+        }
+        assert_eq!(recipients("ana@a.test, ben@b."), ["ana@a.test"]);
+    }
+
+    #[test]
+    fn a_change_has_no_negative_zero() {
+        let change = |now, before, rate| total("Name", Some(now), Some(before), rate).change;
+        assert_eq!(change(999.0, 1000.0, false), "+0%");
+        assert_eq!(change(50.0, 100.0, false), "-50%");
+        assert_eq!(change(40.0, 40.4, true), "+0 points");
+        assert_eq!(change(41.0, 40.0, true), "+1 point");
+        assert_eq!(change(38.0, 40.0, true), "-2 points");
+    }
+
+    #[test]
+    fn a_long_text_shows_that_it_is_not_complete() {
+        assert_eq!(shorten(&"a".repeat(60)), "a".repeat(60));
+        assert_eq!(shorten(&"a".repeat(61)), format!("{}…", "a".repeat(59)));
+    }
 }

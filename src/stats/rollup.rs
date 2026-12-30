@@ -541,8 +541,11 @@ fn plain(metric: Metric) -> Option<&'static str> {
 pub async fn run_due() -> laravel::Result<()> {
     let start = Instant::now();
     for site in Site::query().get().await? {
-        if !run(&site, Some(start + BUDGET)).await? {
-            break;
+        // An error of one site must not stop the totals of the other sites.
+        match run(&site, Some(start + BUDGET)).await {
+            Ok(true) => {}
+            Ok(false) => break,
+            Err(error) => tracing::error!(site = %site.domain, %error, "The totals of a site are not ready."),
         }
     }
 
