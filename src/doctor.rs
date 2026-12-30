@@ -4,6 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use laravel::db;
+use laravel::time::tz::TimeZone;
 
 use crate::config::plume::Plume;
 use crate::ingest::geo::Edition;
@@ -101,7 +102,8 @@ async fn database() -> laravel::Result<Finding> {
 fn address(url: &str) -> Finding {
     let local = ["http://localhost", "http://127.0.0.1"]
         .iter()
-        .any(|start| url.starts_with(start));
+        .filter_map(|start| url.strip_prefix(start))
+        .any(|rest| rest.is_empty() || rest.starts_with([':', '/']));
     if url.starts_with("https://") {
         Good(format!("The address is {url}."))
     } else if local {
@@ -115,9 +117,12 @@ fn backups(folder: &Path) -> Finding {
     let newest = std::fs::read_dir(folder)
         .into_iter()
         .flatten()
-        .filter_map(|entry| entry.ok()?.metadata().ok()?.modified().ok())
+        .filter_map(Result::ok)
+        .filter(|entry| backup::is_copy(&entry.file_name().to_string_lossy()))
+        .filter_map(|entry| entry.metadata().ok()?.modified().ok())
         .max();
-    let age = newest.and_then(|at| SystemTime::now().duration_since(at).ok());
+    // If the clock of the server changed, the time of a new backup can be in the future.
+    let age = newest.map(|at| SystemTime::now().duration_since(at).unwrap_or_default());
 
     match age {
         Some(age) if age < Duration::from_hours(26) => Good("The last backup is less than 26 hours old.".to_owned()),
@@ -141,10 +146,24 @@ async fn second_copy() -> Finding {
 
     match backup::copies(&bucket).await {
         Ok(copies) => match copies.last() {
-            Some(name) => Good(format!("The newest backup in the bucket is {name}.")),
+            Some(name) => bucket_copy(name),
             None => Warning("The bucket has no backup. Run `backup:run` to make one now.".to_owned()),
         },
         Err(error) => Problem(format!("The bucket of BACKUP_S3_BUCKET does not answer: {error}.")),
+    }
+}
+
+fn bucket_copy(name: &str) -> Finding {
+    let today = laravel::now().timestamp().to_zoned_datetime(TimeZone::UTC).date();
+    let old = backup::day(name)
+        .map(|day| today.duration_since(day).as_hours() / 24)
+        .filter(|days| *days > 1);
+
+    match old {
+        Some(days) => Problem(format!(
+            "The newest backup in the bucket is {days} days old: {name}. Run `backup:run` to see the error."
+        )),
+        None => Good(format!("The newest backup in the bucket is {name}.")),
     }
 }
 
@@ -163,4 +182,31 @@ async fn last_event(site: &Site) -> laravel::Result<Finding> {
         )),
         None => Warning(format!("{domain}: no event yet. Examine the script tag.")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_this_computer_is_local() {
+        assert!(matches!(address("http://localhost:8080"), Warning(_)));
+        assert!(matches!(address("http://127.0.0.1"), Warning(_)));
+        assert!(matches!(address("http://localhost.example.com"), Problem(_)));
+    }
+
+    #[test]
+    fn only_a_backup_counts_as_a_backup() {
+        let folder = std::env::temp_dir().join(format!("plume-test-{}", laravel::str::random(8)));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        std::fs::write(folder.join("part.tmp"), "").expect("a file");
+        assert!(matches!(backups(&folder), Warning(_)));
+
+        let file = std::fs::File::create(folder.join("plume-2026-05-01.sqlite.gz")).expect("a file");
+        assert!(matches!(backups(&folder), Good(_)));
+        file.set_modified(SystemTime::now() + Duration::from_hours(1))
+            .expect("a time in the future");
+        assert!(matches!(backups(&folder), Good(_)));
+        std::fs::remove_dir_all(&folder).expect("no folder");
+    }
 }
