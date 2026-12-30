@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An error of one site stopped the email reports, the alerts, the deletion of old data and the totals of the other sites.
 - A list of email addresses accepted incorrect addresses, for example `ana@.com`. You can now also separate the addresses with a semicolon.
 - An email report showed `-0%`, `+1 points` and `1 visitors`.
-- An error during a backup left a partial copy on the disk. An error during `site:export` left a CSV file that was not complete.
+- An error during a backup left a partial copy on the disk. An error during `plume export` left a CSV file that was not complete.
 - `plume doctor` counted each file in the folder of the backups as a backup.
 - `plume setup:url` said that the setup was complete when `APP_KEY` was empty.
 - `install.sh` found a missing `PLUME_ENV_FILE` only after it stopped the old container.
