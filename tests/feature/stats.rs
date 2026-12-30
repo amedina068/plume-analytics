@@ -279,6 +279,39 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn the_dashboard_counts_a_visitor_for_five_minutes_after_the_last_event(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-05-05T10:00:00Z".parse::<Timestamp>()?);
+    let user = User::factory().create().await?;
+    let site = Site::factory().create().await?;
+    let other = Site::factory().create().await?;
+    let url = format!("/sites/{}/current", site.domain);
+    let current = async |path: &str| app.get(path).acting_as(&user).await.json();
+
+    assert_eq!(current(&url).await, json!(0));
+
+    let ana = Visitor::new(&app, &site, 1);
+    ana.view("/").await;
+    ana.view("/pricing").await;
+    Visitor::new(&app, &site, 2).view("/").await;
+    Visitor::new(&app, &other, 3).view("/").await;
+    assert_eq!(current(&url).await, json!(2));
+    assert_eq!(current("/all/current").await, json!(3));
+
+    // A new event keeps only its visitor in the count.
+    app.travel(4.minutes());
+    ana.event("Signup", "/pricing", json!({})).await;
+    app.travel(2.minutes());
+    assert_eq!(current(&url).await, json!(1));
+    assert_eq!(current("/all/current").await, json!(1));
+
+    app.travel(5.minutes());
+    assert_eq!(current(&url).await, json!(0));
+    app.get("/all/current").await.assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn it_counts_the_current_visitors(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
     let token = api_key::create("test", api_key::Scope::AllSites).await?;
