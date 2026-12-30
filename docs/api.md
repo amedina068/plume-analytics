@@ -33,7 +33,9 @@ curl -i https://stats.example.com/api/v1/events \
 | `revenue` | An object with the `amount` and the `currency` of a sale, for example `{"amount": 19.9, "currency": "USD"}`. A refund has an amount less than zero. |
 | `interactive` | `false` for an event that is not an action of the visitor. The visit then stays a bounce. |
 
-If your server sends the event, send the `User-Agent` and the address of the visitor. Without them, all visitors look like one visitor. Plume uses the last address in `X-Forwarded-For` that is not in `TRUSTED_PROXIES`. Thus, add the address of your server to `TRUSTED_PROXIES`, and keep the networks of your proxies in it. The automatic HTTPS of `APP_DOMAIN` ignores this header from your server, so use another proxy for this function.
+If your server sends the event, send the `User-Agent` and the address of the visitor. Without them, all visitors look like one visitor. Plume uses the first public address in `X-Forwarded-For`, and your server needs no key and no configuration in Plume. Thus, anyone can send an event with a false address, and also with a false page. Plume uses this address only for the statistics.
+
+If Plume is behind another web server, that server must keep the `X-Forwarded-For` of the event and add the address of the sender at the end. See [Install the server](../README.md#install-the-server).
 
 The answer to a valid event is `202`. If Plume did not store the event, the header `x-plume-drop-reason` tells you why:
 
