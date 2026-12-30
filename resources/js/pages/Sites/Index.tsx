@@ -93,7 +93,9 @@ export default function Index({ sites, unknown_sites }: { sites: SiteCard[]; unk
                                 </div>
                                 <div className="flex min-h-12 items-center gap-2.5 border-t px-4">
                                     <SiteIcon domain={site.domain} />
-                                    <span className="min-w-0 flex-1 truncate font-medium">{site.domain}</span>
+                                    <span className="min-w-0 flex-1 truncate font-medium" title={site.domain}>
+                                        {site.domain}
+                                    </span>
                                     {site.public && <Badge variant="secondary">Public</Badge>}
                                 </div>
                             </Link>

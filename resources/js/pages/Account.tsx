@@ -40,7 +40,8 @@ export default function Account({
     search,
     mcp_url,
 }: Props) {
-    const { token } = usePage().flash;
+    const { flash, props } = usePage<{ user: string | null }>();
+    const { token } = flash;
     const newKey = typeof token === 'string' ? token : undefined;
     // An administrator keeps a password for the time when the provider has a fault.
     const hasPassword = !provider || !!keys;
@@ -79,7 +80,9 @@ export default function Account({
                                 <ul className="divide-y rounded-md border">
                                     {keys.map((key) => (
                                         <li key={key.name} className="flex items-center gap-3 px-3 py-2 text-sm">
-                                            <span className="min-w-0 flex-1 truncate font-medium">{key.name}</span>
+                                            <span className="min-w-0 flex-1 truncate font-medium" title={key.name}>
+                                                {key.name}
+                                            </span>
                                             <span className="text-muted-foreground truncate">
                                                 {key.site ?? 'All sites'}
                                                 {key.manage && ' · Can change'}
@@ -107,7 +110,13 @@ export default function Account({
                             >
                                 {({ errors, processing }) => (
                                     <div className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-start">
-                                        <Field label="Name of the new key" name="name" required error={errors.name} />
+                                        <Field
+                                            label="Name of the new key"
+                                            name="name"
+                                            maxLength={100}
+                                            required
+                                            error={errors.name}
+                                        />
                                         <SiteSelect sites={sites} error={errors.site} />
                                         <Button type="submit" pending={processing} className="sm:mt-5">
                                             Create key
@@ -146,6 +155,14 @@ export default function Account({
                             >
                                 {({ errors, processing }) => (
                                     <>
+                                        {/* A password manager needs the name of the account that it changes. */}
+                                        <input
+                                            type="text"
+                                            autoComplete="username"
+                                            value={props.user ?? ''}
+                                            readOnly
+                                            hidden
+                                        />
                                         <Field
                                             label="Current password"
                                             name="current_password"
@@ -187,7 +204,7 @@ export default function Account({
 }
 
 /** The site that the new key can read. */
-function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
+export function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
     const id = useId();
     const [site, setSite] = useState(ALL_SITES);
 
@@ -196,7 +213,12 @@ function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
             <Label htmlFor={id}>It can read</Label>
             <input type="hidden" name="site" value={site === ALL_SITES ? '' : site} />
             <Select value={site} onValueChange={setSite}>
-                <SelectTrigger id={id} aria-invalid={!!error} className="w-full">
+                <SelectTrigger
+                    id={id}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? `${id}-error` : undefined}
+                    className="w-full"
+                >
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -209,7 +231,7 @@ function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
                 </SelectContent>
             </Select>
             {error && (
-                <p role="alert" className="text-destructive text-sm">
+                <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
                     {error}
                 </p>
             )}
@@ -218,6 +240,8 @@ function SiteSelect({ sites, error }: { sites: string[]; error?: string }) {
 }
 
 function SearchConsole({ account }: { account: Props['search'] }) {
+    const [stopping, setStopping] = useState(false);
+
     return (
         <Card>
             <CardHeader>
@@ -235,7 +259,14 @@ function SearchConsole({ account }: { account: Props['search'] }) {
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => router.delete('/account/search-console', { preserveScroll: true })}
+                            pending={stopping}
+                            onClick={() =>
+                                router.delete('/account/search-console', {
+                                    preserveScroll: true,
+                                    onStart: () => setStopping(true),
+                                    onFinish: () => setStopping(false),
+                                })
+                            }
                         >
                             Disconnect
                         </Button>

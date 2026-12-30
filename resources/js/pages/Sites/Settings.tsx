@@ -88,6 +88,17 @@ export default function Settings({
         return () => window.removeEventListener('hashchange', read);
     }, []);
 
+    // An answer of the server has no part after `#`. Without it, a new load of the page opens another section.
+    useEffect(
+        () =>
+            router.on('success', () => {
+                const { pathname, hash } = window.location;
+                if (pathname !== `${url}/settings` || hash) return;
+                window.history.replaceState(window.history.state, '', `#${active}`);
+            }),
+        [url, active],
+    );
+
     function open(key: string) {
         setPane(key);
         window.history.replaceState(window.history.state, '', `#${key}`);
@@ -191,6 +202,7 @@ export default function Settings({
                                             label="Path of the page"
                                             name="path"
                                             placeholder="/thanks"
+                                            maxLength={500}
                                             hint="Use * for any text, for example /blog/*."
                                             required
                                             error={errors.path}
@@ -422,12 +434,13 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                     <div className="flex items-center justify-between gap-4">
                         <div>
                             <Label htmlFor="public">Public dashboard</Label>
-                            <p className="text-muted-foreground mt-1 text-sm">
+                            <p id="public-hint" className="text-muted-foreground mt-1 text-sm">
                                 Each person with the link can see the reports of this site.
                             </p>
                         </div>
                         <Switch
                             id="public"
+                            aria-describedby="public-hint"
                             checked={data.public}
                             onCheckedChange={(checked) => setData('public', checked)}
                         />
@@ -655,7 +668,7 @@ function Item({ name, detail, action }: { name: string; detail?: string; action:
     );
 }
 
-function SharedLink({ name, address, url }: { name: string; address: string; url: string }) {
+export function SharedLink({ name, address, url }: { name: string; address: string; url: string }) {
     const [embed, setEmbed] = useState(false);
     const frame = `<iframe src="${address}" title="Statistics" loading="lazy" style="width: 100%; height: 1600px; border: 0"></iframe>`;
 
@@ -664,7 +677,7 @@ function SharedLink({ name, address, url }: { name: string; address: string; url
             <div className="flex items-center gap-1">
                 <p className="min-w-0 flex-1 font-medium wrap-anywhere">{name}</p>
                 <Button variant="ghost" size="sm" aria-expanded={embed} onClick={() => setEmbed(!embed)}>
-                    Embed
+                    Embed<span className="sr-only"> the link {name}</span>
                 </Button>
                 <ConfirmButton
                     name={`the link ${name}`}
@@ -674,11 +687,11 @@ function SharedLink({ name, address, url }: { name: string; address: string; url
                     url={url}
                 />
             </div>
-            <CopyBox text={address} />
+            <CopyBox text={address} label={`the link ${name}`} />
             {embed && (
                 <>
                     <p className="text-muted-foreground">Put this code in your page to show the dashboard there.</p>
-                    <CopyBox text={frame} />
+                    <CopyBox text={frame} label={`the code of the link ${name}`} />
                 </>
             )}
         </li>
@@ -702,13 +715,22 @@ function FunnelForm({ url }: { url: string }) {
     const messages = errors as Record<string, string | undefined>;
     const steps = useRef<HTMLFieldSetElement>(null);
 
+    const focus = (index: number) =>
+        requestAnimationFrame(() => steps.current?.querySelectorAll('input')[index]?.focus());
+
+    /** The focus goes to the new step. After the last step, the button of the person does not exist. */
+    function add() {
+        setData('steps', [...data.steps, '']);
+        focus(data.steps.length);
+    }
+
     /** The focus goes to the step before, because the button of the removed step does not exist. */
     function remove(index: number) {
         setData(
             'steps',
             data.steps.filter((_, at) => at !== index),
         );
-        requestAnimationFrame(() => steps.current?.querySelectorAll('input')[Math.max(index - 1, 0)]?.focus());
+        focus(Math.max(index - 1, 0));
     }
 
     function submit(event: FormEvent) {
@@ -722,10 +744,11 @@ function FunnelForm({ url }: { url: string }) {
                 label="Name of the funnel"
                 value={data.name}
                 onChange={(event) => setData('name', event.target.value)}
+                maxLength={100}
                 required
                 error={errors.name}
             />
-            <fieldset ref={steps} className="grid gap-2">
+            <fieldset ref={steps} aria-describedby={messages.steps ? 'steps-error' : undefined} className="grid gap-2">
                 <legend className="mb-1.5 text-sm font-medium">Steps</legend>
                 <p className="text-muted-foreground mb-1 text-sm">
                     Write the name of a custom event, or a page: <code>Visit /pricing</code>.
@@ -742,6 +765,7 @@ function FunnelForm({ url }: { url: string }) {
                                         data.steps.map((old, at) => (at === index ? event.target.value : old)),
                                     )
                                 }
+                                maxLength={500}
                                 required
                                 error={messages[`steps.${index}`]}
                             />
@@ -760,7 +784,11 @@ function FunnelForm({ url }: { url: string }) {
                         )}
                     </div>
                 ))}
-                {messages.steps && <p className="text-destructive text-sm">{messages.steps}</p>}
+                {messages.steps && (
+                    <p id="steps-error" role="alert" className="text-destructive text-sm">
+                        {messages.steps}
+                    </p>
+                )}
             </fieldset>
             <fieldset className="grid gap-2">
                 <legend className="mb-1.5 text-sm font-medium">Order of the steps</legend>
@@ -785,7 +813,7 @@ function FunnelForm({ url }: { url: string }) {
                     Add funnel
                 </Button>
                 {data.steps.length < 8 && (
-                    <Button type="button" variant="ghost" onClick={() => setData('steps', [...data.steps, ''])}>
+                    <Button type="button" variant="ghost" onClick={add}>
                         <Plus /> Add step
                     </Button>
                 )}
@@ -807,7 +835,7 @@ function DeleteSite({ domain, url }: { domain: string; url: string }) {
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Delete {domain}?</DialogTitle>
+                    <DialogTitle className="wrap-anywhere">Delete {domain}?</DialogTitle>
                     <DialogDescription>
                         You cannot get the data back. Write the domain to confirm the action.
                     </DialogDescription>
@@ -817,6 +845,8 @@ function DeleteSite({ domain, url }: { domain: string; url: string }) {
                     value={text}
                     onChange={(event) => setText(event.target.value)}
                     autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                 />
                 <Button
                     variant="destructive"

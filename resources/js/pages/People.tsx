@@ -66,11 +66,9 @@ function scope(person: Access, sites: SiteName[]) {
 export default function People({ people, sites, invited, me, two_factor, two_factor_required }: Props) {
     const { link, known } = usePage().flash;
     const [edited, setEdited] = useState<Person | null>(null);
-    const [deleted, setDeleted] = useState<Person | null>(null);
-    const [deleting, setDeleting] = useState(false);
     const invitation = useRef<HTMLDivElement>(null);
 
-    // The form starts again after an invitation, so its button cannot keep the focus.
+    // The person needs the link next, and it is above the form.
     useEffect(() => {
         if (link) invitation.current?.querySelector('button')?.focus();
     }, [link]);
@@ -112,15 +110,13 @@ export default function People({ people, sites, invited, me, two_factor, two_fac
                                             >
                                                 Change
                                             </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-destructive hover:text-destructive"
-                                                aria-label={`Delete ${person.email}`}
-                                                onClick={() => setDeleted(person)}
-                                            >
-                                                Delete
-                                            </Button>
+                                            <ConfirmButton
+                                                name={person.email}
+                                                title={`Delete ${person.email}?`}
+                                                description="The person loses access at once. The sites and their data do not change."
+                                                action="Delete the person"
+                                                url={`/people/${person.id}`}
+                                            />
                                         </div>
                                     )}
                                 </li>
@@ -199,7 +195,7 @@ export default function People({ people, sites, invited, me, two_factor, two_fac
                                 </ul>
                             </div>
                         )}
-                        <AccessForm key={String(link)} sites={sites} />
+                        <AccessForm sites={sites} />
                     </CardContent>
                 </Card>
             </div>
@@ -213,40 +209,12 @@ export default function People({ people, sites, invited, me, two_factor, two_fac
                     {edited && <AccessForm sites={sites} person={edited} onDone={() => setEdited(null)} />}
                 </DialogContent>
             </Dialog>
-            <Dialog open={!!deleted} onOpenChange={(open) => !open && setDeleted(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Delete {deleted?.email}?</DialogTitle>
-                        <DialogDescription>
-                            The person loses access at once. The sites and their data do not change.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Button
-                        variant="destructive"
-                        pending={deleting}
-                        onClick={() => {
-                            // The second click of a double click comes while the dialog closes.
-                            if (!deleted || deleting) return;
-                            router.delete(`/people/${deleted.id}`, {
-                                preserveScroll: true,
-                                onStart: () => setDeleting(true),
-                                onFinish: () => {
-                                    setDeleting(false);
-                                    setDeleted(null);
-                                },
-                            });
-                        }}
-                    >
-                        Delete the person
-                    </Button>
-                </DialogContent>
-            </Dialog>
         </AppLayout>
     );
 }
 
 /** The rule that each person must use the two-step login. */
-function SecondStep({ on, ready }: { on: boolean; ready: boolean }) {
+export function SecondStep({ on, ready }: { on: boolean; ready: boolean }) {
     const id = useId();
     const { errors } = usePage().props;
     const [saving, setSaving] = useState(false);
@@ -263,14 +231,14 @@ function SecondStep({ on, ready }: { on: boolean; ready: boolean }) {
                         ' Turn on your own two-step login first, on the account page.'}
                 </p>
                 {errors.required && (
-                    <p role="alert" className="text-destructive text-sm">
+                    <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
                         {errors.required}
                     </p>
                 )}
             </div>
             <Switch
                 id={id}
-                aria-describedby={`${id}-hint`}
+                aria-describedby={errors.required ? `${id}-error ${id}-hint` : `${id}-hint`}
                 checked={on}
                 disabled={saving}
                 onCheckedChange={(required) =>
@@ -292,7 +260,7 @@ function SecondStep({ on, ready }: { on: boolean; ready: boolean }) {
 /** The form that invites a new person, or changes the access of `person`. */
 function AccessForm({ sites, person, onDone }: { sites: SiteName[]; person?: Person; onDone?: () => void }) {
     const id = useId();
-    const { data, setData, post, put, processing, errors } = useForm({
+    const { data, setData, post, put, processing, errors, reset } = useForm({
         email: '',
         role: person?.role ?? ('viewer' as Role),
         all_sites: person?.all_sites ?? false,
@@ -302,7 +270,7 @@ function AccessForm({ sites, person, onDone }: { sites: SiteName[]; person?: Per
     function submit(event: FormEvent) {
         event.preventDefault();
         if (person) put(`/people/${person.id}`, { preserveScroll: true, onSuccess: onDone });
-        else post('/people', { preserveScroll: true });
+        else post('/people', { preserveScroll: true, onSuccess: () => reset() });
     }
 
     return (
