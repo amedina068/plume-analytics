@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The account page shows how to connect an AI agent to the MCP server, with the address of your server. After you create an API key, the command has the new key.
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

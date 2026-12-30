@@ -56,6 +56,7 @@ Plume is a small self-hosted web analytics server. It is a Laravel for Rust appl
 - Format Rust: `cargo fmt`
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
+- Run frontend tests: `npm test`
 - Build frontend assets: `npm run build`
 
 ## Conventions

@@ -18,15 +18,24 @@ struct Key {
     manage: bool,
 }
 
-/// The account page. Only an administrator gets the server settings.
+/// The account page. Only an administrator gets the server settings. A person who must first add the second step
+/// gets only the parts for that.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let two_factor = two_factor::is_on(&user).await?;
     let two_factor_required = two_factor::is_required().await?;
     let provider = user.provider.clone();
-    if !user.is_admin() || two_factor::is_missing(&user).await? {
+    if two_factor::is_missing(&user).await? {
         return Ok(inertia::render(
             "Account",
             props! { two_factor, two_factor_required, provider },
+        ));
+    }
+    let app_url = laravel::config().app.url.to_string();
+    let mcp_url = format!("{}/mcp", app_url.trim_end_matches('/'));
+    if !user.is_admin() {
+        return Ok(inertia::render(
+            "Account",
+            props! { two_factor, two_factor_required, provider, mcp_url },
         ));
     }
     let keys: Vec<Key> = db::query!(
@@ -39,7 +48,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     Ok(inertia::render(
         "Account",
-        props! { two_factor, two_factor_required, provider, keys, sites, search => search::account().await? },
+        props! {
+            two_factor, two_factor_required, provider, keys, sites, search => search::account().await?, mcp_url,
+        },
     ))
 }
 

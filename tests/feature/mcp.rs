@@ -1,8 +1,12 @@
-use app::models::{Site, api_key};
+use app::models::user::Role;
+use app::models::{Site, User, api_key};
+use app::two_factor;
+use laravel::Application;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::Visitor;
+use crate::two_factor::turn_on;
 
 #[laravel::test]
 async fn an_agent_reads_the_reports(app: Application) -> laravel::Result<()> {
@@ -62,6 +66,78 @@ async fn the_mcp_server_needs_an_api_key(app: Application) -> laravel::Result<()
         .json(&body)
         .await
         .assert_unauthorized();
+
+    Ok(())
+}
+
+fn behind_a_proxy() -> Application {
+    app::testing::configure()
+        .with_envs([("APP_URL", "https://stats.example.com/")])
+        .create()
+}
+
+/// The proxy sends the request to a private address, so the host of the request is not the address of the server.
+#[laravel::test(app = behind_a_proxy)]
+async fn the_account_page_has_the_public_address_of_the_mcp_server(app: Application) -> laravel::Result<()> {
+    let people = [
+        User::factory().create().await?,
+        User::factory().role(Role::Editor).create().await?,
+        User::factory().role(Role::Viewer).create().await?,
+    ];
+
+    for person in &people {
+        app.get("/account")
+            .header("host", "10.0.0.5:8080")
+            .header("x-forwarded-host", "wrong.example.net")
+            .acting_as(person)
+            .await
+            .assert_inertia()
+            .component("Account")
+            .equals("mcp_url", "https://stats.example.com/mcp");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_account_page_shows_a_new_key_one_time(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let created = app
+        .post("/account/keys")
+        .acting_as(&admin)
+        .form(json!({ "name": "agent" }))
+        .await;
+    created.assert_redirect();
+
+    let page = async || {
+        app.get("/account")
+            .acting_as(&admin)
+            .with_cookies_from(&created)
+            .await
+            .assert_inertia()
+    };
+    page().await.has_flash("token");
+    page().await.missing_flash("token").has_count("keys", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_person_without_the_second_step_does_not_see_the_mcp_server(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    two_factor::set_required(true).await?;
+
+    app.get("/account")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .missing("mcp_url");
+    turn_on(&admin).await?;
+    app.get("/account")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("mcp_url", "http://localhost/mcp");
 
     Ok(())
 }

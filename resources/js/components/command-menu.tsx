@@ -100,6 +100,8 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
                                 'password',
                                 'two-step login',
                                 'API keys',
+                                'AI agents',
+                                'MCP',
                                 'Google',
                                 'Search Console',
                             ])}
