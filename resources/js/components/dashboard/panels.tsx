@@ -81,17 +81,15 @@ interface DimensionPanelProps extends PanelProps {
     title: string;
     tabs: [string, string][];
     className?: string;
-    footer?: ReactNode;
 }
 
 /** One card with one list for each tab. */
-export function DimensionPanel({ title, tabs, className, footer, ...props }: DimensionPanelProps) {
+export function DimensionPanel({ title, tabs, className, ...props }: DimensionPanelProps) {
     const [active, setActive] = useState(tabs[0][0]);
 
     return (
         <PanelFrame className={className} title={title} tabs={tabs} active={active} onChange={setActive}>
             <Breakdown key={active} {...props} dimension={active} />
-            {footer}
         </PanelFrame>
     );
 }
@@ -143,6 +141,53 @@ export function SourcesPanel({
                     dimension={dimension}
                     second={props.site.revenue ? 'revenue' : undefined}
                 />
+            )}
+        </PanelFrame>
+    );
+}
+
+interface LocationsPanelProps extends PanelProps {
+    canEdit: boolean;
+    /** The server has a database with regions and cities. */
+    hasCities: boolean;
+    /** The license of the database of DB-IP needs a link on this page. */
+    usesDbIp: boolean;
+    className?: string;
+}
+
+export function LocationsPanel({ canEdit, hasCities, usesDbIp, className, ...props }: LocationsPanelProps) {
+    const [active, setActive] = useState('country');
+    const name = active === 'region' ? 'region' : 'city';
+    const unknown = hasCities
+        ? `Plume does not know the ${name} of these visits. It finds the ${name} when a visit starts, so the visits from before the city database have none.`
+        : `This server has no city database, so Plume does not know the ${name} of a visit.${
+              canEdit ? ' To see the reason, run the command "plume doctor" on the server.' : ''
+          }`;
+
+    return (
+        <PanelFrame
+            className={className}
+            title="Locations"
+            tabs={[
+                ['country', 'Countries'],
+                ['region', 'Regions'],
+                ['city', 'Cities'],
+            ]}
+            active={active}
+            onChange={setActive}
+        >
+            <Breakdown
+                key={active}
+                {...props}
+                dimension={active}
+                unknown={active === 'country' ? undefined : unknown}
+            />
+            {usesDbIp && (
+                <p className="text-muted-foreground mt-3 text-xs">
+                    <a href="https://db-ip.com" target="_blank" rel="noreferrer" className="underline">
+                        IP Geolocation by DB-IP
+                    </a>
+                </p>
             )}
         </PanelFrame>
     );

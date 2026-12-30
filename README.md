@@ -25,7 +25,7 @@ The screenshot shows the random data of `plume demo`.
 - It has a script of 2 KB, an HTTP API and an MCP server for AI agents.
 - It imports the history of Plausible and of Google Analytics 4.
 - It uses no cookies and does not store IP addresses.
-- The server uses approximately 17 MB of memory when it is idle, and 8 MB for the country database. See [the server size](docs/benchmarks.md) for your traffic.
+- The server uses approximately 17 MB of memory when it is idle. It reads the location database from the disk. See [the server size](docs/benchmarks.md) for your traffic.
 
 ## Add the script to a site
 
@@ -143,7 +143,8 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `BACKUP_S3_BUCKET` | A bucket for a second copy of the backups. See [Backups](#backups). |
 | `IMPORT_DIR` | The folder of the uploaded files that wait for their import. The default is `/data/imports`. |
 | `GEOIP_DB` | The path of a location database. See [Locations](#locations). |
-| `GEOIP_DOWNLOAD` | The file of the country database that the server downloads. An empty value stops the download. See [Locations](#locations). |
+| `GEOIP_DOWNLOAD` | The file of the location database that the server downloads. An empty value stops the download. See [Locations](#locations). |
+| `GEOIP_CITIES` | The value `false` downloads only the countries, with no regions and no cities. The default is `true`. |
 | `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
@@ -362,7 +363,7 @@ claude mcp add --transport http plume https://stats.example.com/mcp --header "Au
 - The server stores only the path of a page. From the query string, it reads only the campaign tags.
 - The dashboard loads no fonts, scripts or images from another server.
 - All data stays in your SQLite file. If you set a bucket for the backups, a copy of this file also goes there.
-- The server downloads the country database from DB-IP. This request has no data of a visitor.
+- The server downloads the location database from DB-IP. This request has no data of a visitor.
 
 Do not put personal data in a page path or in the properties of an event. Plume stores these values as they are.
 
@@ -383,11 +384,18 @@ This section describes the software. It is not legal advice.
 
 ## Locations
 
-At its first start, the server downloads the free country database of [DB-IP](https://db-ip.com) (4 MB) and replaces it each month. The lookup is local. Plume sends no address of a visitor to DB-IP. The database has the license [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the dashboard shows a link to DB-IP.
+At its first start, the server downloads the free city database of [DB-IP](https://db-ip.com) and replaces it each month. It has the countries, the regions and the cities. The download has 60 MB, and the file uses 125 MB of the disk. The server does not load the file into its memory.
 
-- If the server is behind Cloudflare, the `CF-IPCountry` header has priority.
-- For regions and cities, download a database in the MaxMind format, for example DB-IP City Lite. In Docker, save the file as `/data/geoip.mmdb`. In other installations, set `GEOIP_DB` to its path. The server then downloads nothing.
+The lookup is local. Plume sends no address of a visitor to DB-IP. The database has the license [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the dashboard shows a link to DB-IP.
+
+Version 0.7 and older versions had only the countries. After an update, the server downloads the cities at its first start. New visits then have a region and a city. Plume does not store IP addresses, so it cannot find the region or the city of an old visit.
+
+- If the disk has less than 500 MB of free space, the server downloads only the countries (8 MB). When the disk has more space, the server downloads the cities. To see which database the server has, run `plume doctor`.
+- To download only the countries, set `GEOIP_CITIES` to `false`.
 - To stop the download, set `GEOIP_DOWNLOAD` to an empty value.
+- If the server is behind Cloudflare, the `CF-IPCountry` header has priority. If it is different from the country of the database, the visit has no region and no city.
+- DB-IP adds the district to the name of a large city, for example `Mexico City (Polanco)`. Plume stores only the city.
+- To use a different database in the MaxMind format, save the file as `/data/geoip.mmdb` in Docker. In other installations, set `GEOIP_DB` to its path. The server then downloads nothing.
 
 ## Limits
 

@@ -40,7 +40,7 @@ pub fn configure() -> ApplicationBuilder {
                 .when(|host| host.is_server());
             ticks
                 .every(1.hour(), geo::run_due)
-                .name("country-database")
+                .name("location-database")
                 .immediately()
                 .when(|host| host.is_server());
             ticks

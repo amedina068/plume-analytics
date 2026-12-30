@@ -48,6 +48,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             can_edit => false,
             has_searches => false,
             uses_db_ip => geo::uses_db_ip(),
+            has_cities => geo::has_cities(),
             sites => domains,
             app_url => laravel::config().app.url.to_string(),
         },

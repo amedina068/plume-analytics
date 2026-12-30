@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Regions and cities with no setup. The server downloads the free city database of DB-IP in place of the country database. After the update, the server does this at its first start. The file uses 125 MB of the disk. See [Locations](README.md#locations).
+- The variable `GEOIP_CITIES`. The value `false` downloads only the countries.
+- If Plume knows no region or no city, the dashboard tells you why. Before, the list had only the row `(not set)`.
+
+### Changed
+
+- The server reads the location database from the disk. The database adds less than 1 MB to the memory of the server. In version 0.7.1, it added 8 MB.
+- Plume does not store the district that DB-IP adds to the name of a large city.
+- In the Docker image, the location database is the file `/data/dbip-lite.mmdb`.
+
 ## [0.7.1] - 2026-12-29
 
 ### Changed

@@ -28,7 +28,8 @@ const print = (result) => console.log(JSON.stringify(result));
 /** Start the server with limits and no swap, so too little memory stops it. Returns the start time. */
 async function start([cpus, memory]) {
     const limit = [`--cpus=${cpus}`, `--memory=${memory}`, `--memory-swap=${memory}`];
-    const env = ['-e', `APP_URL=http://localhost:${port}`];
+    // The download of the location database uses the CPU and the disk in the first minute.
+    const env = ['-e', `APP_URL=http://localhost:${port}`, '-e', 'GEOIP_DOWNLOAD='];
     run(
         'docker',
         'run',
