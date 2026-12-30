@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `plume doctor` reports a problem if the newest backup in the bucket is more than one day old. Before, it showed the name of the backup and no problem.
+- `install.sh --help` shows the default of each variable, and `--dry-run` prints the real steps.
+- If the text of a filter has many values, you can change one of them, and the others stay.
+- A menu of the dashboard tells a screen reader which item is selected.
+
+### Fixed
+
+- An error of one site stopped the email reports, the alerts, the deletion of old data and the totals of the other sites.
+- A list of email addresses accepted incorrect addresses, for example `ana@.com`. You can now also separate the addresses with a semicolon.
+- An email report showed `-0%`, `+1 points` and `1 visitors`.
+- An error during a backup left a partial copy on the disk. An error during `site:export` left a CSV file that was not complete.
+- `plume doctor` counted each file in the folder of the backups as a backup.
+- `plume setup:url` said that the setup was complete when `APP_KEY` was empty.
+- `install.sh` found a missing `PLUME_ENV_FILE` only after it stopped the old container.
+- The code of the two-step login did not work with a space in the middle, for example `123 456`.
+- After you added a property in Search Console, Plume did not find it for 50 minutes.
+- The button "Copy" did nothing on a page with no HTTPS.
+- If the network stopped, a form of the dashboard gave no message.
+- After an update of the server, some parts of an open page did not load.
+- An incorrect filter, date or comparison in the address broke the dashboard.
+- If you opened the last point of the chart of an old period, the new period ended today.
+- The calendar used the day of your computer, and not the day of the site.
+- If a journey or a funnel had an error, its controls went away, and you could not go back.
+- An upload that stopped had no button to remove it from the list.
+- The deletion of an invitation cleared the form for a new invitation.
+- A screen reader now gets the errors, the row names and the chart values that it did not get before.
+
 ## [0.10.0] - 2026-12-30
 
 ### Changed

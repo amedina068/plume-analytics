@@ -24,6 +24,9 @@ Each instance has three sites: `demo.example` with random visits of many days, `
 | F16 | Query API | Developer | `POST /api/v1/query` |
 | F17 | MCP server | All, keys only administrator | `/account`, `/mcp` |
 | F18 | Theme and languages of the content | All | All pages |
+| F19 | Revenue and notes | All read, editor writes the notes. Guests see none. | The dashboard |
+| F20 | Shared links and all sites | Editor makes the links | The settings, `/share/<token>`, `/all` |
+| F21 | Funnels and journeys | All read, editor adds the funnels | The dashboard, the **Goals** panel |
 
 ## QA steps
 
