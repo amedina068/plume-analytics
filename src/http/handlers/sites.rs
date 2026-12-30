@@ -158,13 +158,17 @@ pub async fn dashboard(site: &Site, user: Option<User>, base: &str) -> laravel::
         .map(|funnel| serde_json::json!({ "id": funnel.id, "name": funnel.name, "kind": funnel.kind }))
         .collect();
     // The name or the filter of a segment can have the name of a customer. The guests of a public site do not get it.
-    let segments: Vec<serde_json::Value> = Segment::query()
-        .filter(Segment::site_id.eq(site.id))
-        .order_by(Segment::name.asc())
-        .get()
-        .await?
+    let segments = if is_member {
+        Segment::query()
+            .filter(Segment::site_id.eq(site.id))
+            .order_by(Segment::name.asc())
+            .get()
+            .await?
+    } else {
+        Vec::new()
+    };
+    let segments: Vec<serde_json::Value> = segments
         .into_iter()
-        .filter(|_| is_member)
         .map(|segment| serde_json::json!({ "id": segment.id, "name": segment.name, "filters": segment.filters }))
         .collect();
     let notes = if is_member { Note::of(site).await? } else { Vec::new() };

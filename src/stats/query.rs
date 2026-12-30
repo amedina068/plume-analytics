@@ -407,7 +407,7 @@ impl Body {
             return Err("The query has too many sort columns.".to_owned());
         }
         if dimensions.len() > MAX_DIMENSIONS {
-            return Err(format!("The query can have {MAX_DIMENSIONS} dimensions."));
+            return Err(format!("The query can have a maximum of {MAX_DIMENSIONS} dimensions."));
         }
         for dimension in &dimensions {
             if let Dimension::Time(unit) = dimension
@@ -418,7 +418,9 @@ impl Body {
         }
         let filters: Vec<Filter> = self.filters.iter().map(Filter::parse).collect::<Result<_, _>>()?;
         if filters.iter().map(Filter::page_goals).sum::<usize>() > MAX_PAGE_GOALS {
-            return Err(format!("The filters can have {MAX_PAGE_GOALS} page goals."));
+            return Err(format!(
+                "The filters can have a maximum of {MAX_PAGE_GOALS} page goals."
+            ));
         }
 
         let no_visit = dimensions

@@ -72,8 +72,8 @@ fn tools() -> Value {
     let site = json!({ "type": "string", "description": "The domain of the site, for example example.com." });
     let read_only = json!({ "readOnlyHint": true, "openWorldHint": false });
     let range = json!({
-        "description": "One of: today, yesterday, 24h, month, last_month, year, all, a number of days such as 28d, or a \
-            number of months such as 12mo. Or a list with the first and the last day, for example [\"2026-01-01\", \"2026-01-31\"].",
+        "description": "One of: realtime (the last 30 minutes), today, yesterday, 24h, month, last_month, year, all, a number of days such as 28d, or a \
+            number of months such as 12mo. Or one day such as 2026-01-31. Or a list with the first and the last day, for example [\"2026-01-01\", \"2026-01-31\"].",
         "anyOf": [
             { "type": "string" },
             { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },

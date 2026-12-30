@@ -173,7 +173,9 @@ pub async fn store_goal(Params(domain): Params<String>, request: Request) -> lar
         Err(response) => return Ok(response),
     };
     if !path.starts_with('/') || path.chars().count() > 500 {
-        return Ok(refuse("The path must start with / and can have 500 characters."));
+        return Ok(refuse(
+            "The path must start with / and can have a maximum of 500 characters.",
+        ));
     }
     let same = Goal::query()
         .filter(Goal::site_id.eq(site.id))

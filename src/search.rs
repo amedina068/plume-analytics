@@ -6,7 +6,7 @@
 use std::sync::Mutex;
 
 use laravel::http::client;
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{SignedDuration, Timestamp, ToSpan};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -18,6 +18,8 @@ const SCOPE: &str = "https://www.googleapis.com/auth/webmasters.readonly";
 const API: &str = "https://www.googleapis.com/webmasters/v3/sites";
 const SETTING: &str = "search_console_key";
 const MAX_TERMS: usize = 1_000;
+/// A token of Google is good for one hour.
+const LIFE: SignedDuration = SignedDuration::from_mins(50);
 
 #[derive(Serialize)]
 pub struct Term {
@@ -120,7 +122,7 @@ async fn access(account: &ServiceAccount) -> laravel::Result<Result<Access, Stri
         email: account.client_email.clone(),
         token,
         properties,
-        until: now + 50.minutes(),
+        until: now + LIFE,
     };
     if let Ok(mut cached) = ACCESS.lock() {
         *cached = Some(access.clone());
@@ -156,10 +158,19 @@ pub async fn terms(site: &Site, query: &Query) -> laravel::Result<Result<Vec<Ter
         Ok(filters) => filters,
         Err(message) => return Ok(Err(message)),
     };
-    let access = match access(&account).await? {
+    let mut access = match access(&account).await? {
         Ok(access) => access,
         Err(message) => return Ok(Err(message)),
     };
+    // The person can add the property after the server read the list. Then read it again, one time in a minute.
+    let age = laravel::now().timestamp().duration_since(access.until - LIFE);
+    if property(&access.properties, &site.domain).is_none() && age.as_secs() >= 60 {
+        forget();
+        access = match self::access(&account).await? {
+            Ok(access) => access,
+            Err(message) => return Ok(Err(message)),
+        };
+    }
     let Some(property) = property(&access.properties, &site.domain) else {
         return Ok(Err(format!(
             "Search Console has no property for {}. Add {} as a user of the property.",

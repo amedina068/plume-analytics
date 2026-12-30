@@ -138,11 +138,11 @@ fn props(value: Option<&Value>) -> Result<Map<String, Value>, &'static str> {
             continue;
         }
         if key.len() > MAX_PROP_KEY || value.len() > MAX_PROP_VALUE {
-            return Err("A property key can have 300 bytes and a value can have 2000 bytes.");
+            return Err("A property key can have a maximum of 300 bytes, and a value a maximum of 2000 bytes.");
         }
         size += key.len() + value.len();
         if size > MAX_PROPS_SIZE {
-            return Err("The properties of one event can have 8000 bytes.");
+            return Err("The properties of one event can have a maximum of 8000 bytes.");
         }
         if props.len() == MAX_PROPS {
             break;
