@@ -13,6 +13,7 @@ describe('LiveCount', () => {
         expect(text(renderToStaticMarkup(<LiveCount count={12} />))).toBe('12 current visitors');
         expect(text(renderToStaticMarkup(<LiveCount count={1} />))).toBe('1 current visitor');
         expect(text(renderToStaticMarkup(<LiveCount count={0} />))).toBe('0 current visitors');
+        expect(text(renderToStaticMarkup(<LiveCount count={1234} />))).toBe('1,234 current visitors');
     });
 
     it('says what the number is in the short form too', () => {

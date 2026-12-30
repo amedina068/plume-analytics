@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { formatMetric } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** The count is one small indexed query, so it can be much newer than the reports. */
@@ -21,7 +22,7 @@ interface Props {
  * The dot pulses one time when the number changes.
  */
 export function LiveCount({ count, short = false, onSelect, className }: Props) {
-    const label = liveLabel(count);
+    const number = formatMetric('visitors', count, true);
 
     return (
         <button
@@ -41,13 +42,13 @@ export function LiveCount({ count, short = false, onSelect, className }: Props) 
                 aria-hidden
             />
             <span>
-                <strong className="text-foreground font-semibold tabular-nums">{count}</strong>{' '}
+                <strong className="text-foreground font-semibold tabular-nums">{number}</strong>{' '}
                 {short ? (
                     <>
                         now<span className="sr-only">, current visitors</span>
                     </>
                 ) : (
-                    label.slice(String(count).length + 1)
+                    liveLabel(count).slice(number.length + 1)
                 )}
             </span>
         </button>
@@ -55,7 +56,7 @@ export function LiveCount({ count, short = false, onSelect, className }: Props) 
 }
 
 export function liveLabel(count: number): string {
-    return `${count} current ${count === 1 ? 'visitor' : 'visitors'}`;
+    return `${formatMetric('visitors', count, true)} current ${count === 1 ? 'visitor' : 'visitors'}`;
 }
 
 /**
@@ -70,7 +71,8 @@ export function useLive(base: string, hasData: boolean) {
     const load = useCallback(async () => {
         try {
             const response = await fetch(`${base}/current`, { headers: { Accept: 'application/json' } });
-            setOffline(!response.ok);
+            // A proxy sends one of these codes if the server does not operate. With another code, the server answered.
+            setOffline(response.status >= 500);
             if (response.ok) setCurrent((await response.json()) as number);
         } catch {
             setOffline(true);

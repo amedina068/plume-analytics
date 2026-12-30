@@ -63,6 +63,13 @@ function isNow(label: string, unit: string, now: string) {
     return length !== undefined && label.slice(0, length) === now.slice(0, length);
 }
 
+/** The last day of one point. The last point ends with the report, and that is not always today. */
+export function lastDay(labels: string[], index: number, unit: string, end: string) {
+    if (unit === 'day') return labels[index];
+    const next = labels[index + 1];
+    return next ? new Date(Date.parse(next) - 86_400_000).toISOString().slice(0, 10) : end;
+}
+
 export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props) {
     const box = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(800);
@@ -127,11 +134,21 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
 
     function zoom() {
         if (active === null || !zooms || current[active] === null) return;
-        const from = labels[active];
-        const next = labels[active + 1];
-        const last = next ? new Date(Date.parse(next) - 86_400_000).toISOString().slice(0, 10) : now.slice(0, 10);
-        onSelect(from, unit === 'day' ? from : last);
+        onSelect(labels[active], lastDay(labels, active, unit, report.meta.days?.[1] ?? now.slice(0, 10)));
     }
+
+    /** A screen reader needs one region that stays on the page. It reads a change of the text. */
+    const spoken = (index: number) =>
+        [
+            `${formatTime(labels[index], unit, true)}: ${formatMetric(metric, current[index], true)}`,
+            open && index === drawn - 1 && 'Not complete',
+            previous.length > 0 &&
+                previousLabels[index] &&
+                `${formatTime(previousLabels[index], unit, true)}: ${formatMetric(metric, previous[index], true)}`,
+            ...(places.get(index) ?? []),
+        ]
+            .filter(Boolean)
+            .join('. ');
 
     function press(event: KeyboardEvent) {
         const steps: Record<string, number> = {
@@ -231,9 +248,12 @@ export function Chart({ report, metric, unit, timezone, notes, onSelect }: Props
                     </g>
                 ))}
             </svg>
+            <p role="status" className="sr-only">
+                {active !== null && labels[active] && spoken(active)}
+            </p>
             {active !== null && labels[active] && (
                 <div
-                    role="status"
+                    aria-hidden
                     className="bg-popover text-popover-foreground pointer-events-none absolute top-2 z-10 grid gap-1 rounded-md border px-3 py-2 text-xs whitespace-nowrap shadow-md"
                     style={
                         width < 480

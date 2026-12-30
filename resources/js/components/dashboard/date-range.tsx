@@ -11,14 +11,16 @@ const arrow =
     'hover:bg-accent focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-md outline-hidden focus-visible:ring-2 aria-disabled:opacity-40 pointer-coarse:size-11';
 
 interface Props {
+    /** The day of the site, for example `2026-05-31`. The computer of the person can have another day. */
+    today: string;
     from: string;
     to: string;
     onSelect: (from: string, to: string) => void;
 }
 
-export default function DateRange({ from, to, onSelect }: Props) {
+export default function DateRange({ today: day, from, to, onSelect }: Props) {
     const [range, setRange] = useState<Range | undefined>({ from: date(from), to: date(to) });
-    const today = new Date();
+    const today = new Date(`${day}T00:00:00`);
     const months = window.matchMedia('(min-width: 640px)').matches ? 2 : 1;
     const last = range?.to ?? range?.from;
 
@@ -31,6 +33,7 @@ export default function DateRange({ from, to, onSelect }: Props) {
                 onSelect={setRange}
                 numberOfMonths={months}
                 defaultMonth={date(from) ?? new Date(today.getFullYear(), today.getMonth() - months + 1, 1)}
+                today={today}
                 endMonth={today}
                 disabled={{ after: today }}
                 components={{

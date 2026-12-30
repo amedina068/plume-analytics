@@ -108,7 +108,7 @@ function Dashboard({
                                     change={change}
                                     settings={can_edit ? `/sites/${site.domain}/settings#segments` : undefined}
                                 />
-                                <PeriodMenu view={view} change={change} />
+                                <PeriodMenu view={view} change={change} timezone={site.timezone} />
                             </>
                         )}
                         {can_edit && (

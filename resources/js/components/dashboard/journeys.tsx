@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange } from '@/lib/dashboard';
@@ -33,7 +33,13 @@ export function Journeys({ site, view, tick }: PanelProps) {
 
     const start = steps.length === 0;
     const failed = start ? (pages.error ? pages : goals) : journey;
-    if (failed.error) return <Failure error={failed.error} retry={failed.retry} />;
+    const status = useRef<HTMLParagraphElement>(null);
+
+    /** The button of the person goes away, so the focus goes to the text above the new list. */
+    function go(next: string[]) {
+        setSteps(next);
+        status.current?.focus();
+    }
 
     const visitsOf = (report: Report | null | undefined, name: (value: string) => string) =>
         (report?.results ?? []).map((row) => ({
@@ -47,6 +53,7 @@ export function Journeys({ site, view, tick }: PanelProps) {
           ].sort((left, right) => right.visits - left.visits)
         : (journey.data?.next ?? []);
     const loading = start ? !pages.data || !goals.data : !journey.data;
+    const old = start ? pages.loading || goals.loading : journey.loading;
     const total = start ? Math.max(1, ...rows.map((row) => row.visits)) : (journey.data?.visits ?? 0);
     const full = steps.length >= MAX_STEPS;
 
@@ -73,7 +80,7 @@ export function Journeys({ site, view, tick }: PanelProps) {
                     ))}
                 </div>
                 {!start && (
-                    <Button variant="ghost" size="sm" onClick={() => setSteps([])}>
+                    <Button variant="ghost" size="sm" onClick={() => go([])}>
                         <X /> Start again
                     </Button>
                 )}
@@ -99,28 +106,30 @@ export function Journeys({ site, view, tick }: PanelProps) {
                     ))}
                 </ol>
             )}
-            <p className="text-muted-foreground text-sm" aria-live="polite">
+            <p ref={status} tabIndex={-1} className="text-muted-foreground text-sm outline-hidden" aria-live="polite">
                 {start
                     ? `Select an action to see what the visitors do ${back ? 'before' : 'after'} it.`
                     : loading
-                      ? 'The report loads.'
+                      ? !failed.error && 'The report loads.'
                       : `${formatMetric('visits', total)} ${total === 1 ? 'visit' : 'visits'}. ${back ? 'Before' : 'After'} the last step:`}
             </p>
-            {loading ? (
+            {failed.error ? (
+                <Failure error={failed.error} retry={failed.retry} />
+            ) : loading ? (
                 <Skeleton className="h-64" />
             ) : rows.length === 0 && (start || total === 0) ? (
                 <p className="text-muted-foreground py-12 text-center text-sm">
                     No visit has these actions in this period.
                 </p>
             ) : (
-                <ul className="grid gap-1">
+                <ul className={cn('grid gap-1 transition-opacity', old && 'opacity-60')}>
                     {rows.map((row) => (
                         <li key={row.step}>
                             <Row
                                 {...row}
                                 share={(row.visits / total) * 100}
                                 showShare={!start}
-                                onSelect={full ? undefined : () => setSteps([...steps, row.step])}
+                                onSelect={full ? undefined : () => go([...steps, row.step])}
                             />
                         </li>
                     ))}

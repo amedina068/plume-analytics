@@ -54,9 +54,7 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
     const period = PERIODS.find(([key]) => key === view.period)?.[1] ?? 'Selected dates';
     const news = useNews(
         JSON.stringify([base, comparison, metric]),
-        !totals.loading && values
-            ? `${period}: ${formatMetric(metric, values[metrics.indexOf(metric)], true)} ${METRICS[metric].toLowerCase()}.`
-            : null,
+        !totals.loading && values ? `${period}: ${sentence(metric, values[metrics.indexOf(metric)])}.` : null,
     );
 
     return (
@@ -70,7 +68,8 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
             </p>
             <div
                 className={cn(
-                    'grid grid-cols-2 border-b',
+                    'grid grid-cols-2 border-b transition-opacity',
+                    values && totals.loading && 'opacity-60',
                     metrics.length === 5 && 'sm:grid-cols-5',
                     metrics.length === 8 && 'sm:grid-cols-4 xl:grid-cols-8',
                     metrics.length === 6 && 'sm:grid-cols-3 lg:grid-cols-6',
@@ -180,6 +179,11 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
     );
 }
 
+export function sentence(metric: string, value: number | null) {
+    const name = METRICS[metric].toLowerCase();
+    return `${formatMetric(metric, value, true)} ${value === 1 ? name.replace(/s$/, '') : name}`;
+}
+
 /** The text for a screen reader. It changes when the person changes the report, and not at each automatic update. */
 function useNews(key: string, text: string | null) {
     const [news, setNews] = useState('');
@@ -223,7 +227,7 @@ interface ChangeProps {
     shown: boolean;
 }
 
-function Change({ metric, now, before, shown }: ChangeProps) {
+export function Change({ metric, now, before, shown }: ChangeProps) {
     if (!shown) return null;
     if (typeof now !== 'number' || typeof before !== 'number' || before === 0) {
         return <span className="text-muted-foreground block text-xs">–</span>;
@@ -239,7 +243,7 @@ function Change({ metric, now, before, shown }: ChangeProps) {
         <span className={cn('flex items-center gap-0.5 text-xs', good ? 'text-good' : 'text-destructive')}>
             <Arrow className="size-3" aria-hidden />
             <span className="sr-only">{change > 0 ? 'Increase of' : 'Decrease of'}</span>
-            {Math.abs(change)}
+            {Math.abs(change).toLocaleString('en')}
             {rate ? (Math.abs(change) === 1 ? ' point' : ' points') : '%'}
         </span>
     );

@@ -324,7 +324,7 @@ function listQuery(view: View) {
 
 function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
     const [selected, setSelected] = useState(String(funnels[0]?.id ?? ''));
-    const { data, error, retry } = useReport<{ goal: string; visitors: number }[]>(
+    const { data, error, loading, retry } = useReport<{ goal: string; visitors: number }[]>(
         `${site.base}/funnels/${selected}`,
         selected ? listQuery(view) : null,
         tick,
@@ -343,7 +343,6 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
             </div>
         );
     }
-    if (error) return <Failure error={error} retry={retry} />;
     const flexible = funnels.find((funnel) => String(funnel.id) === selected)?.kind === 'flexible';
     // A visitor can start a flexible funnel at any step, so the largest step is 100%.
     const first = flexible ? Math.max(0, ...(data ?? []).map((step) => step.visitors)) : (data?.[0]?.visitors ?? 0);
@@ -367,12 +366,14 @@ function Funnels({ funnels, canEdit, site, view, tick }: GoalsPanelProps) {
                     </p>
                 )}
             </div>
-            {!data ? (
+            {error ? (
+                <Failure error={error} retry={retry} />
+            ) : !data ? (
                 <Skeleton className="h-64" />
             ) : first === 0 ? (
                 <Empty>No visitor started this funnel in this period.</Empty>
             ) : (
-                <ol className="grid gap-4">
+                <ol className={cn('grid gap-4 transition-opacity', loading && 'opacity-60')}>
                     {data.map((step, index) => {
                         const before = data[index - 1]?.visitors ?? step.visitors;
                         const share = (step.visitors / first) * 100;
