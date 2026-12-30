@@ -71,6 +71,12 @@ jobs:
             - run: npm test
             - run: npm run build
 
+            - name: Check the syntax of the scripts
+              run: |
+                  for file in install.sh scripts/*.sh qa/*.sh; do bash -n "$file"; done
+                  sh -n docker/plume
+                  node --check scripts/bench.mjs
+
             - name: Make sure that the embedded script is current
               run: git diff --exit-code resources/tracker/script.min.js
 

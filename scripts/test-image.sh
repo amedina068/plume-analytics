@@ -50,6 +50,12 @@ expect "the MCP server needs a key" "$(status -X POST -d '{}' "$base/mcp")" 401
 
 install >/dev/null
 expect "an update keeps the data and the key" "$(visitors)" '{"visitors":1}'
+started="$(docker inspect --format '{{.State.StartedAt}}' "$name")"
+if settings=/missing.env install >/dev/null 2>&1; then
+    expect "a missing PLUME_ENV_FILE stops the update" success failure
+fi
+expect "a missing PLUME_ENV_FILE does not stop the server" \
+    "$(docker inspect --format '{{.State.StartedAt}}' "$name")" "$started"
 expect "the old container is gone" "$(docker ps -aq --filter "name=$name-old" | wc -l)" 0
 
 sites() {
