@@ -36,6 +36,7 @@ cargo fmt
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 npm run check
+npm test
 npm run build
 ```
 

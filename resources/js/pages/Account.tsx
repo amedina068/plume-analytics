@@ -1,6 +1,7 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
+import { ConnectAgent } from '@/components/connect-agent';
 import { CopyBox } from '@/components/copy-box';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
@@ -23,13 +24,24 @@ interface Props {
     /** The domains of the sites. */
     sites?: string[];
     search?: { email: string } | null;
+    /** The address of the MCP server. A person who must first add the second step does not get it. */
+    mcp_url?: string;
 }
 
 /** A select item cannot have an empty value. A domain never has this text. */
 const ALL_SITES = '*';
 
-export default function Account({ two_factor, two_factor_required, provider, keys, sites = [], search }: Props) {
+export default function Account({
+    two_factor,
+    two_factor_required,
+    provider,
+    keys,
+    sites = [],
+    search,
+    mcp_url,
+}: Props) {
     const { token } = usePage().flash;
+    const newKey = typeof token === 'string' ? token : undefined;
     // An administrator keeps a password for the time when the provider has a fault.
     const hasPassword = !provider || !!keys;
 
@@ -53,10 +65,14 @@ export default function Account({ two_factor, two_factor_required, provider, key
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="grid grid-cols-1 gap-5">
-                            {typeof token === 'string' && (
+                            {newKey && (
                                 <div className="grid gap-2">
                                     <p className="text-sm font-medium">Copy the key now. You cannot see it again.</p>
-                                    <CopyBox text={token} />
+                                    <CopyBox text={newKey} label="the key" />
+                                    <p className="text-muted-foreground text-sm">
+                                        To connect an AI agent, use the command below in “AI agents (MCP)”. It has this
+                                        key.
+                                    </p>
                                 </div>
                             )}
                             {keys.length > 0 && (
@@ -111,6 +127,7 @@ export default function Account({ two_factor, two_factor_required, provider, key
                         </CardContent>
                     </Card>
                 )}
+                {mcp_url && <ConnectAgent url={mcp_url} newKey={newKey} keys={keys?.length} />}
                 {keys && <SearchConsole account={search} />}
                 {hasPassword && <TwoFactor on={two_factor} required={two_factor_required} />}
                 {hasPassword && (

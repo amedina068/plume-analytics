@@ -345,10 +345,10 @@ Plume has an HTTP API to send events and to read reports. Read [docs/api.md](doc
 
 ## AI agents
 
-Plume has an MCP server at `/mcp`. It can list the sites, count the current visitors, and read each report and the search terms of Google. It cannot change data. Create an API key on the account page, then connect the client:
+Plume has an MCP server at `/mcp`. It can list the sites, count the current visitors, and read each report and the search terms of Google. It cannot change data. The account page has the address of your server and the command for Claude Code. Create an API key there, then connect the client:
 
 ```sh
-claude mcp add --transport http plume https://stats.example.com/mcp --header "Authorization: Bearer plume_..."
+claude mcp add --scope user --transport http plume https://stats.example.com/mcp --header "Authorization: Bearer plume_..."
 ```
 
 ## Privacy

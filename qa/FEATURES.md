@@ -22,7 +22,7 @@ Each instance has three sites: `demo.example` with random visits of many days, `
 | F14 | Account, password and API keys | All, keys only administrator | `/account` |
 | F15 | Tracking script and events API | Visitor, developer | `/js/plume.js`, `POST /api/v1/events` |
 | F16 | Query API | Developer | `POST /api/v1/query` |
-| F17 | MCP server | Developer | `/mcp` |
+| F17 | MCP server | All, keys only administrator | `/account`, `/mcp` |
 | F18 | Theme and languages of the content | All | All pages |
 
 ## QA steps
@@ -130,8 +130,10 @@ The import from Google Analytics needs a real key, so do not test it.
 
 ### F17 MCP server
 
-1. Connect an MCP client, or send JSON-RPC with `curl`. Expected: the list of tools.
-2. Call each tool. Expected: the same data as the dashboard, and no tool can change data.
+1. Create an API key on the account page. Expected: the command in **AI agents (MCP)** has the address of the instance and the new key.
+2. Reload the page. Expected: the command has a placeholder, and the key is not on the page.
+3. Connect an MCP client with this command, or send JSON-RPC with `curl`. Expected: the list of tools.
+4. Call each tool. Expected: the same data as the dashboard, and no tool can change data.
 
 ### F18 Theme and languages of the content
 
