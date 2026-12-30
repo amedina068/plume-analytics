@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard has no side bar. One bar at the top has the site, the current visitors, the filters, the period and the menu of your account. The reports use the full width of the page.
+- The numbers of the period are above the chart. Before, they were below it.
+- To change the site, use the menu of the site name in the top bar. To see all the sites, use the logo or the menu of your account.
+
 ## [0.9.1] - 2026-12-30
 
 ### Changed

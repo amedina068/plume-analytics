@@ -103,7 +103,7 @@ export default function Settings({
             </Button>
             <h1 className="mt-2 mb-6 text-2xl font-semibold tracking-tight">{site.domain}</h1>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-[11rem_minmax(0,42rem)] md:gap-10">
-                <nav aria-label="Settings" className="md:sticky md:top-6 md:self-start">
+                <nav aria-label="Settings" className="md:sticky md:top-20 md:self-start">
                     <ul className="flex flex-wrap gap-1 md:flex-col">
                         {panes.map(([key, label]) => (
                             <li key={key}>

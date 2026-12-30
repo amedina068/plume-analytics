@@ -49,8 +49,13 @@ export function PeriodMenu({ view, change }: Props) {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button ref={button} variant="outline" size="sm" className="justify-start sm:min-w-40">
-                        <Calendar /> {name}
+                    <Button
+                        ref={button}
+                        variant="outline"
+                        size="sm"
+                        className="min-w-0 justify-start max-sm:flex-1 lg:min-w-40"
+                    >
+                        <Calendar /> <span className="truncate">{name}</span>
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
@@ -106,8 +111,15 @@ export function FilterMenu({ site, view, change }: Props & { site: Site }) {
 
     return (
         <>
-            <Button variant="outline" size="sm" aria-haspopup="dialog" id="filter" onClick={() => setOpen(true)}>
-                <FilterIcon /> Filter
+            <Button
+                variant="outline"
+                size="sm"
+                className="max-sm:pointer-coarse:w-11"
+                aria-haspopup="dialog"
+                id="filter"
+                onClick={() => setOpen(true)}
+            >
+                <FilterIcon /> <span className="max-sm:sr-only">Filter</span>
             </Button>
             {open && <FilterDialog site={site} view={view} change={change} onClose={() => setOpen(false)} />}
         </>

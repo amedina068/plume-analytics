@@ -27,7 +27,6 @@ export function LiveCount({ count, short = false, onSelect, className }: Props) 
         <button
             type="button"
             onClick={onSelect}
-            aria-label={short ? label : undefined}
             className={cn(
                 'text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-sm text-sm pointer-coarse:min-h-11',
                 className,
@@ -43,7 +42,13 @@ export function LiveCount({ count, short = false, onSelect, className }: Props) 
             />
             <span>
                 <strong className="text-foreground font-semibold tabular-nums">{count}</strong>{' '}
-                {short ? 'now' : label.slice(String(count).length + 1)}
+                {short ? (
+                    <>
+                        now<span className="sr-only">, current visitors</span>
+                    </>
+                ) : (
+                    label.slice(String(count).length + 1)
+                )}
             </span>
         </button>
     );

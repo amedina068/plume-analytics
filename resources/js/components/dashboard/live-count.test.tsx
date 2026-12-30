@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
-import { COUNT_EVERY, LiveCount, REPORTS_EVERY, liveLabel } from './live-count';
+import { COUNT_EVERY, LiveCount, REPORTS_EVERY } from './live-count';
 
 const text = (html: string) =>
     html
@@ -15,11 +15,11 @@ describe('LiveCount', () => {
         expect(text(renderToStaticMarkup(<LiveCount count={0} />))).toBe('0 current visitors');
     });
 
-    it('keeps the full sentence as the name of the short form', () => {
+    it('says what the number is in the short form too', () => {
         const html = renderToStaticMarkup(<LiveCount count={3} short />);
 
-        expect(text(html)).toBe('3 now');
-        expect(html).toContain(`aria-label="${liveLabel(3)}"`);
+        expect(text(html)).toBe('3 now , current visitors');
+        expect(html).toContain('<span class="sr-only">, current visitors</span>');
     });
 
     it('lights the dot only if somebody is on the site', () => {
