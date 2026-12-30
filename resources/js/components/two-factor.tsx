@@ -31,8 +31,8 @@ export function TwoFactor({ on, required }: { on: boolean; required: boolean }) 
                 <CardTitle>Two-step login</CardTitle>
                 <CardDescription>
                     {on
-                        ? 'It is on. The login asks for your password and a code of your phone.'
-                        : 'The login also asks for a code of your phone. A stolen password is then not sufficient.'}
+                        ? 'It is on. The login asks for your password and a code from your phone.'
+                        : 'The login also asks for a code from your phone. A stolen password is then not sufficient.'}
                 </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4">
@@ -42,7 +42,7 @@ export function TwoFactor({ on, required }: { on: boolean; required: boolean }) 
                             Keep these recovery codes in a safe place. You cannot see them again. Each code works one
                             time, when you do not have your phone.
                         </p>
-                        <CopyBox text={codes.join('\n')} />
+                        <CopyBox text={codes.join('\n')} label="the recovery codes" />
                     </div>
                 )}
                 {!on && setup ? (
@@ -61,14 +61,13 @@ export function TwoFactor({ on, required }: { on: boolean; required: boolean }) 
                                     <p className="text-muted-foreground text-sm">
                                         If you cannot scan the image, enter this key in the app.
                                     </p>
-                                    <CopyBox text={setup.secret} />
+                                    <CopyBox text={setup.secret} label="the key" />
                                 </div>
                                 <Field
                                     label="Code"
                                     name="code"
                                     inputMode="numeric"
                                     autoComplete="one-time-code"
-                                    maxLength={6}
                                     required
                                     autoFocus
                                     error={errors.code}
