@@ -33,7 +33,7 @@ async fn a_shared_link_opens_only_the_reports_of_its_site(app: Application) -> l
     );
     assert_eq!(query("visitors").await.json()["results"][0]["metrics"], json!([1]));
     query("revenue").await.assert_bad_request();
-    app.get(format!("{base}/current")).await.assert_ok();
+    assert_eq!(app.get(format!("{base}/current")).await.json(), json!(1));
     app.get(format!("/sites/{}", site.domain)).await.assert_redirect();
     app.get("/share/unknown").await.assert_not_found();
     let page = app.get("/").acting_as(&user).await;

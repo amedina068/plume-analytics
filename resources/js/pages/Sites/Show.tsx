@@ -12,7 +12,8 @@ import {
     Waypoints,
 } from 'lucide-react';
 import { SiteIcon } from '@/components/dashboard/mark';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { LiveCount, useLive } from '@/components/dashboard/live-count';
 import { Overview } from '@/components/dashboard/overview';
 import {
     DevicesPanel,
@@ -97,17 +98,7 @@ function Dashboard({
             <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 <SiteMenu domain={site.domain} sites={sites} hasIcon={!site.all && !site.base.startsWith('/share/')} />
                 {has_data && current !== null && (
-                    <button
-                        type="button"
-                        onClick={() => change({ period: 'realtime' })}
-                        className="text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-sm text-sm pointer-coarse:min-h-11"
-                    >
-                        <i
-                            className={`size-2 rounded-full ${current ? 'bg-live ring-live/25 ring-4' : 'bg-muted-foreground/50'}`}
-                            aria-hidden
-                        />
-                        {current} current {current === 1 ? 'visitor' : 'visitors'}
-                    </button>
+                    <LiveCount count={current} onSelect={() => change({ period: 'realtime' })} />
                 )}
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {has_data && (
@@ -252,39 +243,4 @@ function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; has
             )}
         </div>
     );
-}
-
-/** The current visitors, and a tick that loads the reports again each minute while the tab is visible. */
-function useLive(base: string, hasData: boolean) {
-    const [current, setCurrent] = useState<number | null>(null);
-    const [offline, setOffline] = useState(false);
-    const [tick, setTick] = useState(0);
-
-    const load = useCallback(async () => {
-        try {
-            const response = await fetch(`${base}/current`, { headers: { Accept: 'application/json' } });
-            setOffline(!response.ok);
-            if (response.ok) setCurrent((await response.json()) as number);
-        } catch {
-            setOffline(true);
-        }
-    }, [base]);
-    const refresh = useCallback(() => {
-        void load();
-        setTick((value) => value + 1);
-    }, [load]);
-
-    useEffect(() => {
-        void load();
-        const timer = setInterval(() => document.visibilityState === 'visible' && refresh(), hasData ? 60_000 : 5_000);
-        window.addEventListener('online', refresh);
-        window.addEventListener('offline', load);
-        return () => {
-            clearInterval(timer);
-            window.removeEventListener('online', refresh);
-            window.removeEventListener('offline', load);
-        };
-    }, [load, refresh, hasData]);
-
-    return { current, tick, offline, refresh };
 }

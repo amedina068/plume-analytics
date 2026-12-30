@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard reads the number of current visitors each 10 seconds. Before, it read the number each minute. The number also loads again when you come back to the tab. The reports continue to load each minute.
+- The dot of the current visitors pulses one time when the number changes.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

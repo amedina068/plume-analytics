@@ -143,6 +143,20 @@
     }
 }
 
+/* A new number of current visitors makes the dot pulse one time. */
+.live-pulse {
+    animation: live-pulse 900ms ease-out;
+}
+
+@keyframes live-pulse {
+    from {
+        box-shadow: 0 0 0 0 color-mix(in oklch, var(--live) 70%, transparent);
+    }
+    to {
+        box-shadow: 0 0 0 0.75rem transparent;
+    }
+}
+
 /* The first load shows the frame of the page until the JavaScript is ready. */
 #app:empty {
     min-height: 100vh;
