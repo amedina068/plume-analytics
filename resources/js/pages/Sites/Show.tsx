@@ -1,17 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    Settings,
-    WifiOff,
-    ChartColumn,
-    Layers,
-    LayoutGrid,
-    MapPin,
-    MonitorSmartphone,
-    Newspaper,
-    Target,
-    Waypoints,
-} from 'lucide-react';
-import { SiteIcon } from '@/components/dashboard/mark';
+import { Settings, WifiOff } from 'lucide-react';
 import { useEffect } from 'react';
 import { LiveCount, useLive } from '@/components/dashboard/live-count';
 import { Overview } from '@/components/dashboard/overview';
@@ -27,7 +15,7 @@ import { SiteMenu } from '@/components/dashboard/site-menu';
 import { FilterList, FilterMenu, PeriodMenu, SaveSegment, SegmentMenu } from '@/components/dashboard/toolbar';
 import { Welcome } from '@/components/dashboard/welcome';
 import { Button } from '@/components/ui/button';
-import AppLayout, { RailLink } from '@/layouts/app-layout';
+import AppLayout from '@/layouts/app-layout';
 import { type Note, type SavedView, type Segment, type Site, useView } from '@/lib/dashboard';
 import { setCurrency } from '@/lib/format';
 
@@ -89,52 +77,73 @@ function Dashboard({
         if (!has_data && current) router.reload();
     }, [has_data, current]);
 
+    const showLive = () => change({ period: 'realtime' });
+
     return (
         <AppLayout
             bare={site.base.startsWith('/share/')}
-            rail={<Rail domain={site.domain} sites={sites} hasData={has_data} />}
-        >
-            <Head title={site.domain} />
-            <div className="sticky-bar bg-background sticky top-0 z-20 -mx-4 mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-                <SiteMenu domain={site.domain} sites={sites} hasIcon={!site.all && !site.base.startsWith('/share/')} />
-                {has_data && current !== null && (
-                    <LiveCount count={current} onSelect={() => change({ period: 'realtime' })} />
-                )}
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                    {has_data && (
+            title={
+                <>
+                    <SiteMenu
+                        domain={site.domain}
+                        sites={sites}
+                        hasIcon={!site.all && !site.base.startsWith('/share/')}
+                    />
+                    {has_data && current !== null && (
                         <>
-                            <FilterMenu site={site} view={view} change={change} />
-                            <SegmentMenu
-                                segments={segments}
-                                change={change}
-                                settings={can_edit ? `/sites/${site.domain}/settings#segments` : undefined}
-                            />
-                            <PeriodMenu view={view} change={change} />
+                            <LiveCount count={current} onSelect={showLive} className="max-lg:hidden" />
+                            <LiveCount count={current} onSelect={showLive} className="max-sm:ml-auto lg:hidden" short />
                         </>
                     )}
-                    {can_edit && (
-                        <Button variant="ghost" size="icon-sm" asChild>
-                            <Link href={`/sites/${site.domain}/settings`} aria-label="Settings of the site">
-                                <Settings />
-                            </Link>
-                        </Button>
+                </>
+            }
+            tools={
+                (has_data || can_edit) && (
+                    <>
+                        {has_data && (
+                            <>
+                                <FilterMenu site={site} view={view} change={change} />
+                                <SegmentMenu
+                                    segments={segments}
+                                    change={change}
+                                    settings={can_edit ? `/sites/${site.domain}/settings#segments` : undefined}
+                                />
+                                <PeriodMenu view={view} change={change} />
+                            </>
+                        )}
+                        {can_edit && (
+                            <Button variant="ghost" size="icon-sm" asChild>
+                                <Link href={`/sites/${site.domain}/settings`} aria-label="Settings of the site">
+                                    <Settings />
+                                </Link>
+                            </Button>
+                        )}
+                    </>
+                )
+            }
+            rows={
+                <>
+                    {has_data && (
+                        <FilterList site={site} view={view} change={change}>
+                            {can_edit && <SaveSegment site={site} view={view} />}
+                        </FilterList>
                     )}
-                </div>
-                {has_data && (
-                    <FilterList site={site} view={view} change={change}>
-                        {can_edit && <SaveSegment site={site} view={view} />}
-                    </FilterList>
-                )}
-                {offline && (
-                    <p role="alert" className="bg-accent flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm">
-                        <WifiOff className="size-4 shrink-0" aria-hidden />
-                        Cannot connect to the server. The numbers can be old.
-                        <Button variant="ghost" size="sm" className="ml-auto" onClick={refresh}>
-                            Try again
-                        </Button>
-                    </p>
-                )}
-            </div>
+                    {offline && (
+                        <p
+                            role="alert"
+                            className="bg-accent flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm"
+                        >
+                            <WifiOff className="size-4 shrink-0" aria-hidden />
+                            Cannot connect to the server. The numbers can be old.
+                            <Button variant="ghost" size="sm" className="ml-auto" onClick={refresh}>
+                                Try again
+                            </Button>
+                        </p>
+                    )}
+                </>
+            }
+        >
+            <Head title={site.domain} />
             {has_data && !has_visits && !current && can_edit && (
                 <p
                     role="status"
@@ -149,16 +158,16 @@ function Dashboard({
                 </p>
             )}
             {has_data ? (
-                <div className="grid gap-4 md:grid-cols-2 lg:gap-5 min-[84rem]:grid-cols-6">
+                <div className="grid gap-4 md:grid-cols-2 lg:gap-5 min-[69rem]:grid-cols-6">
                     <Overview
-                        className="md:col-span-2 min-[84rem]:col-span-6"
+                        className="md:col-span-2 min-[69rem]:col-span-6"
                         notes={notes}
                         canEdit={can_edit}
                         {...panel}
                     />
-                    <SourcesPanel className="min-[84rem]:col-span-2" hasSearches={has_searches} {...panel} />
+                    <SourcesPanel className="min-[69rem]:col-span-2" hasSearches={has_searches} {...panel} />
                     <DimensionPanel
-                        className="min-[84rem]:col-span-2"
+                        className="min-[69rem]:col-span-2"
                         title="Pages"
                         tabs={[
                             ['page', 'Top'],
@@ -168,15 +177,15 @@ function Dashboard({
                         {...panel}
                     />
                     <LocationsPanel
-                        className="min-[84rem]:col-span-2"
+                        className="min-[69rem]:col-span-2"
                         canEdit={can_edit}
                         hasCities={has_cities}
                         usesDbIp={uses_db_ip}
                         {...panel}
                     />
-                    <DevicesPanel className="min-[84rem]:col-span-2" {...panel} />
+                    <DevicesPanel className="min-[69rem]:col-span-2" {...panel} />
                     <GoalsPanel
-                        className="md:col-span-2 min-[84rem]:col-span-4"
+                        className="md:col-span-2 min-[69rem]:col-span-4"
                         funnels={funnels}
                         canEdit={can_edit}
                         {...panel}
@@ -186,61 +195,5 @@ function Dashboard({
                 <Welcome domain={site.domain} host={app_url.replace(/\/$/, '')} canEdit={can_edit} />
             )}
         </AppLayout>
-    );
-}
-
-const SECTIONS = [
-    ['Overview', ChartColumn],
-    ['Sources', Waypoints],
-    ['Pages', Newspaper],
-    ['Locations', MapPin],
-    ['Devices', MonitorSmartphone],
-    ['Goals', Target],
-] as const;
-
-/** The sections of the page and the other sites, in the side bar. */
-function Rail({ domain, sites, hasData }: { domain: string; sites: string[]; hasData: boolean }) {
-    const heading = 'text-muted-foreground mb-1 px-2 text-xs';
-
-    return (
-        <div className="grid gap-6">
-            {hasData && (
-                <nav aria-labelledby="rail-reports">
-                    <h2 id="rail-reports" className={heading}>
-                        Reports
-                    </h2>
-                    <ul className="grid grid-cols-1 gap-0.5">
-                        {SECTIONS.map(([title, Icon]) => (
-                            <RailLink key={title} href={`#${title.toLowerCase()}`}>
-                                <Icon aria-hidden /> {title}
-                            </RailLink>
-                        ))}
-                    </ul>
-                </nav>
-            )}
-            {sites.length > 0 && (
-                <nav aria-labelledby="rail-sites">
-                    <h2 id="rail-sites" className={heading}>
-                        Sites
-                    </h2>
-                    <ul className="grid grid-cols-1 gap-0.5">
-                        {sites.length > 1 && (
-                            <RailLink href="/all" current={domain === 'All sites'}>
-                                <Layers aria-hidden /> All sites
-                            </RailLink>
-                        )}
-                        {sites.slice(0, 12).map((name) => (
-                            <RailLink key={name} href={`/sites/${name}`} current={name === domain}>
-                                <SiteIcon domain={name} className="size-5" />
-                                <span className="truncate">{name}</span>
-                            </RailLink>
-                        ))}
-                        <RailLink href="/">
-                            <LayoutGrid aria-hidden /> Sites
-                        </RailLink>
-                    </ul>
-                </nav>
-            )}
-        </div>
     );
 }

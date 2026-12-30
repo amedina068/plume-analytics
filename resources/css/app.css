@@ -160,18 +160,13 @@
 /* The first load shows the frame of the page until the JavaScript is ready. */
 #app:empty {
     min-height: 100vh;
-    background: linear-gradient(var(--border) 0 0) 1rem 8rem / calc(100% - 2rem) 24rem no-repeat;
+    background:
+        linear-gradient(var(--border) 0 0) 0 3.75rem / 100% 1px no-repeat,
+        linear-gradient(var(--card) 0 0) 0 0 / 100% 3.75rem no-repeat,
+        linear-gradient(var(--border) 0 0) center 5rem / min(100% - 2rem, 84rem) 24rem no-repeat;
 }
 
-@media (width >= 64rem) {
-    #app:empty {
-        background:
-            linear-gradient(var(--border) 0 0) 15rem 0 / 1px 100% no-repeat,
-            linear-gradient(var(--border) 0 0) 17rem 5rem / calc(100% - 19rem) 27rem no-repeat;
-    }
-}
-
-/* The bar gets its line when the content moves under it. */
+/* In a frame of another site, the bar gets its line when the content moves under it. */
 .sticky-bar {
     border-bottom: 1px solid transparent;
 }
@@ -191,7 +186,8 @@
 }
 
 @media (max-height: 30rem) {
-    .sticky-bar {
+    .sticky-bar,
+    .top-bar {
         position: static;
     }
 }

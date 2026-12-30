@@ -1,20 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-    ArrowDown,
-    ArrowUp,
-    Banknote,
-    DoorOpen,
-    Eye,
-    Layers,
-    type LucideIcon,
-    MoveVertical,
-    Receipt,
-    Target,
-    Timer,
-    Undo2,
-    Users,
-    Zap,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateRange, hasGoal, intervals, type Note, PERIODS, type Site, type View } from '@/lib/dashboard';
@@ -83,20 +68,50 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
             <p role="status" className="sr-only">
                 {news}
             </p>
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 pt-5 sm:px-6">
-                <div aria-hidden>
-                    <p className="flex items-center gap-2 font-medium">
-                        <MetricIcon metric={metric} /> {METRICS[metric]}
-                    </p>
-                    {values || totals.error ? (
-                        <p className="text-5xl leading-tight font-semibold tracking-tight sm:text-6xl">
-                            {formatMetric(metric, values?.[metrics.indexOf(metric)])}
-                        </p>
-                    ) : (
-                        <Skeleton className="my-2 h-12 w-40 sm:h-14" />
-                    )}
-                </div>
-                <p className="text-muted-foreground order-last w-full text-sm">{MEANINGS[metric]}</p>
+            <div
+                className={cn(
+                    'grid grid-cols-2 border-b',
+                    metrics.length === 5 && 'sm:grid-cols-5',
+                    metrics.length === 8 && 'sm:grid-cols-4 xl:grid-cols-8',
+                    metrics.length === 6 && 'sm:grid-cols-3 lg:grid-cols-6',
+                    metrics.length === 3 && 'grid-cols-3',
+                )}
+                role="group"
+                aria-label="Metric of the chart"
+            >
+                {metrics.map((key, index) => (
+                    <button
+                        key={key}
+                        type="button"
+                        aria-pressed={key === metric}
+                        onClick={() => change({ metric: key })}
+                        className={cn(
+                            'hover:bg-accent grid focus-visible:ring-ring relative content-start pr-2 pl-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset sm:pl-6',
+                            key === metric &&
+                                'bg-tint/60 before:bg-chart before:absolute before:inset-x-0 before:-bottom-px before:h-[3px]',
+                        )}
+                    >
+                        <span className="text-muted-foreground block text-sm">{METRICS[key]}</span>
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                            {values || totals.error ? (
+                                <span className="text-2xl font-semibold tracking-tight">
+                                    {formatMetric(key, values?.[index])}
+                                </span>
+                            ) : (
+                                <Skeleton className="my-1 h-6 w-16" />
+                            )}
+                            <Change
+                                metric={key}
+                                now={values?.[index]}
+                                before={previous?.[index]}
+                                shown={!!comparison}
+                            />
+                        </span>
+                    </button>
+                ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-4 sm:px-6">
+                <p className="text-muted-foreground text-sm">{MEANINGS[metric]}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
                     <Legend
                         report={chart.data}
@@ -161,73 +176,8 @@ export function Overview({ site, view, change, tick, notes, canEdit, className }
                     <Skeleton className="h-[260px]" />
                 )}
             </div>
-            <div
-                className={cn(
-                    'grid grid-cols-2 border-t',
-                    metrics.length === 5 && 'sm:grid-cols-5',
-                    metrics.length === 8 && 'sm:grid-cols-4',
-                    [3, 6].includes(metrics.length) && 'sm:grid-cols-3 xl:grid-cols-6',
-                )}
-                role="group"
-                aria-label="Metric of the chart"
-            >
-                {metrics.map((key, index) => (
-                    <button
-                        key={key}
-                        type="button"
-                        aria-pressed={key === metric}
-                        onClick={() => change({ metric: key })}
-                        className={cn(
-                            'hover:bg-accent focus-visible:ring-ring relative px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-inset min-[84rem]:px-6',
-                            key === metric &&
-                                'bg-tint/60 before:bg-chart before:absolute before:inset-x-0 before:-top-px before:h-[3px]',
-                        )}
-                    >
-                        <span className="text-muted-foreground flex items-center gap-2 text-sm">
-                            <MetricIcon metric={key} />
-                            <span className="min-w-0">{METRICS[key]}</span>
-                        </span>
-                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                            {values || totals.error ? (
-                                <span className="text-2xl font-semibold tracking-tight">
-                                    {formatMetric(key, values?.[index])}
-                                </span>
-                            ) : (
-                                <Skeleton className="my-1 h-6 w-16" />
-                            )}
-                            <Change
-                                metric={key}
-                                now={values?.[index]}
-                                before={previous?.[index]}
-                                shown={!!comparison}
-                            />
-                        </span>
-                    </button>
-                ))}
-            </div>
         </section>
     );
-}
-
-const ICONS: Record<string, LucideIcon> = {
-    visitors: Users,
-    visits: DoorOpen,
-    pageviews: Eye,
-    events: Zap,
-    views_per_visit: Layers,
-    bounce_rate: Undo2,
-    visit_duration: Timer,
-    conversion_rate: Target,
-    scroll_depth: MoveVertical,
-    time_on_page: Timer,
-    revenue: Banknote,
-    average_revenue: Receipt,
-};
-
-function MetricIcon({ metric }: { metric: string }) {
-    const Icon = ICONS[metric] ?? Zap;
-
-    return <Icon className="text-tint-foreground size-4 shrink-0" aria-hidden />;
 }
 
 /** The text for a screen reader. It changes when the person changes the report, and not at each automatic update. */
