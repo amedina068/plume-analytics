@@ -54,13 +54,14 @@ interface Props {
 export default function AppLayout({ children, title, tools, rows, bare }: Props) {
     const page = usePage<{ user: string | null; admin: boolean; update: string | null }>();
     const { user, admin, update } = page.props;
-    const message = page.flash.toast;
+    const { flash } = page;
 
     useEffect(() => rememberSession(user), [user]);
 
     useEffect(() => {
-        if (typeof message === 'string') toast.success(message);
-    }, [message]);
+        if (typeof flash.toast === 'string') toast.success(flash.toast);
+        // Two actions can have the same text. Each answer of the server has a new object.
+    }, [flash]);
 
     const [command, setCommand] = useState(false);
 
@@ -189,7 +190,9 @@ function UserMenu({ user, admin }: { user: string; admin: boolean }) {
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="max-xl:pointer-coarse:w-11">
                     <CircleUser aria-hidden />
-                    <span className="max-w-48 truncate max-xl:sr-only">{user}</span>
+                    <span className="max-w-48 truncate max-xl:sr-only" title={user}>
+                        {user}
+                    </span>
                     <ChevronsUpDown className="max-xl:hidden" aria-hidden />
                 </Button>
             </DropdownMenuTrigger>

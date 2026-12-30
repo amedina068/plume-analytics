@@ -44,7 +44,7 @@ export function csrfToken() {
 }
 
 /** Post a query to a report endpoint of the site. */
-async function fetchReport<T>(url: string, query: Query, signal: AbortSignal): Promise<T> {
+export async function fetchReport<T>(url: string, query: Query, signal: AbortSignal): Promise<T> {
     const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': csrfToken() },
@@ -53,11 +53,15 @@ async function fetchReport<T>(url: string, query: Query, signal: AbortSignal): P
     }).catch((error: Error) => {
         throw error.name === 'AbortError' ? error : new Error('Cannot connect to the server.');
     });
-    if (response.ok) return (await response.json()) as T;
-    if (response.status === 419 || response.status === 404)
+    if (response.ok) {
+        return (await response.json().catch((error: Error) => {
+            throw error.name === 'AbortError' ? error : new Error('The answer of the server is not correct.');
+        })) as T;
+    }
+    if ([401, 404, 419].includes(response.status))
         throw new Error('You cannot open this dashboard anymore. Reload the page.');
-    const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? 'The server did not answer the query.');
+    const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new Error(body?.error ?? body?.message ?? 'The server did not answer the query.');
 }
 
 /** The last answers. A return to a tab or to a period then shows its data at once, and loads it again. */
