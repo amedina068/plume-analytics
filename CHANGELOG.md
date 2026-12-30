@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-30
+
 ### Changed
 
 - `plume doctor` reports a problem if the newest backup in the bucket is more than one day old. Before, it showed the name of the backup and no problem.
@@ -263,7 +265,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/amedina068/plume-analytics/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/amedina068/plume-analytics/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/amedina068/plume-analytics/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/amedina068/plume-analytics/compare/v0.8.0...v0.9.0
