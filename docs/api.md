@@ -29,7 +29,7 @@ curl -i https://stats.example.com/api/v1/events \
 | `url` | The full address of the page. Plume keeps the path and the campaign tags. |
 | `site` | The domain of the site in Plume. The default is the host of `url`. For more than one site, divide the domains by commas. |
 | `referrer` | The address of the page before this one |
-| `props` | An object with a maximum of 30 properties and 8000 bytes. A name can have 300 bytes and a value can have 2000 bytes. Plume ignores lists and objects in it. |
+| `props` | An object with a maximum of 30 properties and 8000 bytes. The maximum of a name is 300 bytes, and the maximum of a value is 2000 bytes. Plume ignores lists and objects in it. |
 | `revenue` | An object with the `amount` and the `currency` of a sale, for example `{"amount": 19.9, "currency": "USD"}`. A refund has an amount less than zero. |
 | `interactive` | `false` for an event that is not an action of the visitor. The visit then stays a bounce. |
 
@@ -94,6 +94,7 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 
 | Period | Days |
 |---|---|
+| `realtime` | The last 30 minutes |
 | `today`, `yesterday` | One day |
 | `24h` | The last 24 hours |
 | `7d`, `28d` or another number of days | The days before today |
@@ -101,20 +102,22 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 | `last_month` | The last full month |
 | `12mo` or another number of months | The full months before this month |
 | `all` | From the first day with data until today |
+| `2026-01-31` | This day |
 | `["2026-01-01", "2026-01-31"]` | From the first to the last day |
+| `["2026-01-31T08:00:00Z", "2026-01-31T09:59:59Z"]` | From the first to the last second. Each time needs a time zone. |
 
 ### Dimensions
 
 | Group | Dimensions |
 |---|---|
-| Time | `minute`, `hour`, `day`, `week`, `month` |
+| Time | `minute`, `hour`, `day`, `week`, `month`, or `time` for the interval that agrees with the period |
 | Page | `page`, `entry_page`, `exit_page`, `hostname` |
 | Source | `channel`, `source`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` |
 | Location | `country`, `region`, `city` |
 | Device | `device`, `browser`, `browser_version`, `os`, `os_version` |
 | Event | `event`, `goal`, `prop:<name>` |
 
-The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h`, does not include it.
+The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h` or `realtime`, does not include it.
 
 ### Filters
 

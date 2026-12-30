@@ -37,5 +37,5 @@ These problems are in scope:
 These facts are by design:
 
 - Anyone can send events for a site, because the script is public. The `Origin` header does not prove the sender.
-- An editor can export the data of a site and import other data. An administrator and an API key can read all sites.
+- An editor can export the data of a site and import other data. An administrator can read all sites. An API key can read all sites, or only one site.
 - A public site shows its reports to anyone with the address.

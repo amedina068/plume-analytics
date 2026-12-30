@@ -9,10 +9,16 @@ One Rust process serves the script, the APIs, the dashboard and the MCP server. 
 | `sites` | The domain, the time zone, and the addresses for reports and alerts of each site |
 | `users`, `site_users` | The people, their roles and their sites |
 | `invitations` | The SHA-256 hash of each invitation link |
-| `settings` | The encrypted key of Google Search Console |
+| `sessions` | The logins of the people |
+| `two_factor`, `recovery_codes` | The encrypted secret of each two-step login, and the SHA-256 hashes of its recovery codes |
+| `settings` | The encrypted key of Google Search Console, and the rule that each person must use the two-step login |
 | `visits` | One row for each visit, with the source, the location, the device and the totals |
 | `events` | One row for each page view and each custom event, with its visit |
 | `imported` | The sums of one day, one report and one value from another tool |
+| `daily`, `monthly`, `rollups` | The totals of each day and each month, and the last day that they include |
+| `imports`, `import_rows` | The state of each import, and its rows before they go to `imported` |
+| `rejected_events` | The number of events that Plume did not store, for each day and each reason |
+| `favicons` | A copy of the icon of each site |
 | `salts` | The random salts of today and yesterday |
 | `goals`, `funnels`, `segments` | The configuration of the reports |
 | `notes` | The texts of the chart |
@@ -54,13 +60,15 @@ A guest of a public site can also send queries. `src/stats/query.rs` limits the 
 
 ## Backups
 
-`src/backup.rs` writes one copy each day with `VACUUM INTO`. Then it deletes the salts from the copy.
+`src/backup.rs` writes one copy each day with `VACUUM INTO`. Then it deletes the salts from the copy. If the server has a bucket, it also copies the backups there.
+
+`src/restore.rs` examines a backup and prepares it. `docker/plume` moves the prepared file before the next start of the server.
 
 ## Import and export
 
 An import writes sums into `imported`. It skips the first day that Plume measured and the later days, because two sources for one day count a visitor two times. For each day of the new import, the new rows replace the old rows.
 
-The Google Analytics import signs one JWT with the key of the service account. The key stays in memory for one request.
+The Google Analytics import signs one JWT with the key of the service account. The key stays in memory until the import ends. A restart of the server stops this import.
 
 ## The container
 

@@ -32,13 +32,16 @@ Open the setup URL and create your account. The site `demo.example` has random v
 Run these commands before you open a pull request. CI runs them too.
 
 ```sh
-cargo fmt
+cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test
+npm run types:check
 npm run check
 npm test
 npm run build
 ```
+
+To correct the format, run `cargo fmt` and `npm run check:fix`.
 
 If you change `resources/tracker/script.js`, commit the new `script.min.js`. `npm run build` writes it.
 
