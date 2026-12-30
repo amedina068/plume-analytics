@@ -9,11 +9,14 @@ image="${1:-plume:ci}"
 name="plume-test-$$"
 port="${TEST_PORT:-18080}"
 base="http://localhost:$port"
-trap 'docker rm --force "$name" >/dev/null 2>&1 || true; docker volume rm "$name" >/dev/null 2>&1 || true' EXIT
+# The test does not need the location database (60 MB) or the newest version.
+settings="$(mktemp)"
+printf 'GEOIP_DOWNLOAD=\nUPDATE_CHECK=false\n' >"$settings"
+trap 'docker rm --force "$name" >/dev/null 2>&1 || true; docker volume rm "$name" >/dev/null 2>&1 || true; rm -f "$settings"' EXIT
 
 install() {
     PLUME_IMAGE="${image%:*}" PLUME_VERSION="${image##*:}" PLUME_SKIP_PULL=1 PLUME_PORT="$port" \
-        PLUME_CONTAINER="$name" PLUME_VOLUME="$name" ./install.sh --non-interactive
+        PLUME_CONTAINER="$name" PLUME_VOLUME="$name" PLUME_ENV_FILE="$settings" ./install.sh --non-interactive
 }
 expect() {
     if [[ "$2" != "$3" ]]; then

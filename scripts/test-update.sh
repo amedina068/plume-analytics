@@ -14,7 +14,10 @@ for name in birdhide plume; do
         exit 1
     fi
 done
-trap 'docker rm --force birdhide plume >/dev/null 2>&1 || true; docker volume rm birdhide >/dev/null 2>&1 || true' EXIT
+# The test does not need the location database (60 MB) or the newest version.
+settings="$(mktemp)"
+printf 'GEOIP_DOWNLOAD=\nUPDATE_CHECK=false\n' >"$settings"
+trap 'docker rm --force birdhide plume >/dev/null 2>&1 || true; docker volume rm birdhide >/dev/null 2>&1 || true; rm -f "$settings"' EXIT
 
 expect() {
     if [[ "$2" != "$3" ]]; then
@@ -40,7 +43,7 @@ expect "the old version stores an event" "$(status -A 'Mozilla/5.0 (X11; Linux x
     -d '{"n":"pageview","u":"https://example.com/","d":"example.com"}' "$base/api/event")" 202
 
 PLUME_IMAGE="${image%:*}" PLUME_VERSION="${image##*:}" PLUME_SKIP_PULL=1 PLUME_PORT="$port" \
-    ./install.sh --non-interactive >/dev/null
+    PLUME_ENV_FILE="$settings" ./install.sh --non-interactive >/dev/null
 expect "the update keeps the data and the key" \
     "$(curl -s -H "Authorization: Bearer $key" "$base/api/v1/sites/example.com/current")" '{"visitors":1}'
 expect "the old container is gone" "$(docker ps -aq --filter name=birdhide --filter name=plume-old | wc -l)" 0
