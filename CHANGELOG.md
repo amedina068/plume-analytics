@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Your own server can send events for its visitors with no change of `TRUSTED_PROXIES`. For an event, Plume uses the first public address in `X-Forwarded-For`. The automatic HTTPS of `APP_DOMAIN` now keeps this header for the events. If Plume is behind your own Caddy, add the rule from [Install the server](README.md#install-the-server).
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

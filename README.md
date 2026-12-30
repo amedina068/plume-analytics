@@ -117,9 +117,20 @@ If another web server uses the ports 80 and 443, add `--proxy`. Plume then liste
 
 ```text
 stats.example.com {
+    @forwarded_event {
+        method POST
+        path /api/v1/events
+        header X-Forwarded-For *
+    }
+    reverse_proxy @forwarded_event 127.0.0.1:8080 {
+        header_up X-Forwarded-For "{http.request.header.X-Forwarded-For}, {remote_host}"
+    }
+
     reverse_proxy 127.0.0.1:8080
 }
 ```
+
+The rule `@forwarded_event` is for the events that [your own server sends](docs/api.md#store-an-event). It keeps the address of the visitor, which Caddy replaces by default. In nginx, use `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
 To let an AI agent do the install, give it [INSTALL.md](INSTALL.md). There is also a [compose.yml](compose.yml).
 
@@ -148,7 +159,7 @@ The script `birdhide.js` does not exist. Change the script tag to `plume.js`. Th
 | `GEOIP_DOWNLOAD` | The file of the location database that the server downloads. An empty value stops the download. See [Locations](#locations). |
 | `GEOIP_CITIES` | The value `false` downloads only the countries, with no regions and no cities. The default is `true`. |
 | `UPDATE_CHECK` | The server asks GitHub for the newest version of Plume, and an administrator sees it in the menu. The request has no data of your visitors or of your server. The value `false` stops it. |
-| `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. |
+| `TRUSTED_PROXIES` | The networks of the proxies that can set `X-Forwarded-For`, divided by commas. By default, the private networks and Cloudflare. A new value replaces this list. The server of a site that sends events does not need to be in it. |
 
 For `install.sh`, put them in a file and set `PLUME_ENV_FILE` to its path.
 

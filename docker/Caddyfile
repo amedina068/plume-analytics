@@ -14,5 +14,17 @@
 {$APP_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
+
+	# The server of a site can send events for its visitors, with the address of the visitor in X-Forwarded-For. By
+	# default, Caddy replaces that address. For the events only, keep it and add the address of the sender.
+	@forwarded_event {
+		method POST
+		path /api/v1/events
+		header X-Forwarded-For *
+	}
+	reverse_proxy @forwarded_event 127.0.0.1:8080 {
+		header_up X-Forwarded-For "{http.request.header.X-Forwarded-For}, {remote_host}"
+	}
+
 	reverse_proxy 127.0.0.1:8080
 }

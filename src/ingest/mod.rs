@@ -10,7 +10,7 @@ pub mod source;
 
 use std::collections::HashMap;
 use std::hash::Hasher;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Mutex;
 
 use laravel::db::{self, Transaction};
@@ -65,8 +65,7 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
     // A page view also sends its reading time. One count for the page is sufficient.
     let counts = payload.name != "engagement";
 
-    // The framework ignores each address that a trusted proxy did not see. A client can write the other addresses.
-    let ip = request.ip();
+    let ip = visitor_ip(request);
     let mut outcome = Outcome::Dropped(if is_bot { rejected::BOT } else { rejected::UNKNOWN_SITE });
     for domain in &payload.domains {
         let Some(site) = Site::by_domain(domain).await? else {
@@ -97,6 +96,35 @@ pub async fn record(request: &Request, payload: &Payload) -> laravel::Result<Out
     }
 
     Ok(outcome)
+}
+
+/// The first public address in `X-Forwarded-For`. The server of a site can send events for its visitors, and then it
+/// writes the address of the visitor there. Each proxy adds the address of its client at the end.
+///
+/// A client can write a false address, so use this address only for the statistics. `request.ip()` is the sender.
+fn visitor_ip(request: &Request) -> IpAddr {
+    // The framework removes the header if the client does not connect through a trusted proxy.
+    request
+        .header("x-forwarded-for")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|entry| {
+            let entry = entry.trim();
+            let with_port = || entry.parse::<SocketAddr>().map(|address| address.ip());
+            entry.parse::<IpAddr>().or_else(|_| with_port()).ok()
+        })
+        .map(|ip| ip.to_canonical())
+        .find(is_public)
+        .unwrap_or_else(|| request.ip())
+}
+
+fn is_public(ip: &IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified()),
+        IpAddr::V6(ip) => {
+            !(ip.is_unique_local() || ip.is_loopback() || ip.is_unicast_link_local() || ip.is_unspecified())
+        }
+    }
 }
 
 struct NewVisit {
