@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
@@ -37,11 +38,13 @@ async function send<T>(url: string, method: string, body?: BodyInit): Promise<T>
         method,
         headers: { Accept: 'application/json', 'Content-Type': type, 'X-XSRF-TOKEN': csrfToken() },
         body,
+    }).catch(() => {
+        throw new Error('Cannot connect to the server.');
     });
     if (response.status === 204) return undefined as T;
     const answer = (await response.json().catch(() => null)) as (T & { message?: string }) | null;
     if (!response.ok || !answer) {
-        const error = new Error(answer?.message ?? 'The server did not accept the file.');
+        const error = new Error(answer?.message ?? 'The server did not accept the request.');
         // A second try can help only if the server or the connection failed.
         throw Object.assign(error, { final: response.status < 500 });
     }
@@ -74,10 +77,17 @@ export function Imports({ url }: { url: string }) {
     const [imports, setImports] = useState<Import[]>([]);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState<string>();
+    const [unread, setUnread] = useState(false);
     const running = imports.some(({ status }) => status !== 'done' && status !== 'failed');
 
     const load = useCallback(() => {
-        send<Import[]>(url, 'GET').then(setImports, () => undefined);
+        send<Import[]>(url, 'GET').then(
+            (list) => {
+                setImports(list);
+                setUnread(false);
+            },
+            () => setUnread(true),
+        );
     }, [url]);
 
     useEffect(() => {
@@ -111,7 +121,9 @@ export function Imports({ url }: { url: string }) {
     };
 
     const remove = async (id: number) => {
-        await send(`${url}/${id}`, 'DELETE').catch(() => undefined);
+        await send(`${url}/${id}`, 'DELETE').catch(() => {
+            toast.error('The server did not delete the import. If it runs now, try again after its end.');
+        });
         load();
     };
 
@@ -137,10 +149,20 @@ export function Imports({ url }: { url: string }) {
                     </p>
                 )}
             </form>
+            {unread && (
+                <p role="status" className="text-muted-foreground text-sm">
+                    Cannot read the list of the imports. The page tries again in some seconds.
+                </p>
+            )}
             {imports.length > 0 && (
                 <ul aria-label="Imports" className="divide-y rounded-lg border">
                     {imports.map((item) => (
-                        <Row key={item.id} item={item} onRemove={() => remove(item.id)} />
+                        <Row
+                            key={item.id}
+                            item={item}
+                            stopped={item.status === 'uploading' && !uploading}
+                            onRemove={() => remove(item.id)}
+                        />
                     ))}
                 </ul>
             )}
@@ -148,7 +170,14 @@ export function Imports({ url }: { url: string }) {
     );
 }
 
-function Row({ item, onRemove }: { item: Import; onRemove: () => Promise<void> }) {
+interface RowProps {
+    item: Import;
+    /** The file was not complete, and this page does not send it now. */
+    stopped: boolean;
+    onRemove: () => Promise<void>;
+}
+
+export function Row({ item, stopped, onRemove }: RowProps) {
     const { status, progress, name, message } = item;
     const ended = status === 'done' || status === 'failed';
 
@@ -171,7 +200,7 @@ function Row({ item, onRemove }: { item: Import; onRemove: () => Promise<void> }
                         url={onRemove}
                     />
                 )}
-                {(status === 'failed' || status === 'waiting') && (
+                {(status === 'failed' || status === 'waiting' || stopped) && (
                     <Button variant="ghost" size="icon" aria-label={`Remove ${name} from the list`} onClick={onRemove}>
                         <Trash2 />
                     </Button>

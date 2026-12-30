@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { Command, useCommandState } from 'cmdk';
+import { Command, defaultFilter, useCommandState } from 'cmdk';
 import { Calendar, Globe, Layers, Settings, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { SiteIcon } from '@/components/dashboard/mark';
@@ -11,13 +11,18 @@ const item =
 const group =
     '[&_[cmdk-group-heading]]:text-muted-foreground p-2 pb-0 last:pb-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium';
 
+/** The value of an item is its address, and nobody searches for `/sites/`. The keywords have its name. */
+export function rank(_: string, search: string, keywords: string[] = []) {
+    return defaultFilter(keywords.join(' '), search);
+}
+
 /** A screen reader says a text only if its live region was there before the text. */
-function NoResults() {
+function NoResults({ text }: { text: string }) {
     const empty = useCommandState((state) => state.search !== '' && state.filtered.count === 0);
 
     return (
         <p role="status" className="sr-only">
-            {empty && 'Nothing has this name.'}
+            {empty && text}
         </p>
     );
 }
@@ -30,16 +35,29 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
         can_edit?: boolean;
     }>().props;
     const [sites, setSites] = useState<string[]>([]);
+    const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
     const dashboard = site ? (site.base ?? `/sites/${site.domain}`) : null;
 
     useEffect(() => {
         const controller = new AbortController();
         fetch('/sites', { headers: { Accept: 'application/json' }, signal: controller.signal })
-            .then((response) => (response.ok ? (response.json() as Promise<string[]>) : []))
-            .then(setSites)
-            .catch(() => undefined);
+            .then((response) => {
+                if (!response.ok) throw new Error();
+                return response.json() as Promise<string[]>;
+            })
+            .then((names) => {
+                setSites(names);
+                setState('ready');
+            })
+            .catch(() => controller.signal.aborted || setState('failed'));
         return () => controller.abort();
     }, []);
+
+    const nothing = {
+        loading: 'The list of sites loads…',
+        ready: 'Nothing has this name.',
+        failed: 'Cannot load the list of sites. Close this menu, then open it again.',
+    }[state];
 
     function go(url: string) {
         onClose();
@@ -50,12 +68,15 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
         return (
             <Command.Item
                 key={url}
-                value={`${name} ${url}`}
-                keywords={keywords}
+                value={url}
+                keywords={[name, ...(keywords ?? [])]}
                 onSelect={() => go(url)}
                 className={item}
             >
-                {icon} <span className="truncate">{name}</span>
+                {icon}{' '}
+                <span className="truncate" title={name}>
+                    {name}
+                </span>
             </Command.Item>
         );
     }
@@ -68,15 +89,15 @@ export default function CommandMenu({ onClose }: { onClose: () => void }) {
             >
                 <DialogTitle className="sr-only">Go to</DialogTitle>
                 <DialogDescription className="sr-only">Type the name of a site, a period or a page.</DialogDescription>
-                <Command loop label="Go to">
+                <Command loop label="Go to" filter={rank}>
                     <Command.Input
                         placeholder="Go to a site, a period or a page…"
                         className="placeholder:text-muted-foreground h-12 w-full border-b bg-transparent px-5 text-base outline-hidden sm:text-sm"
                     />
-                    <NoResults />
+                    <NoResults text={nothing} />
                     <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto">
                         <Command.Empty className="text-muted-foreground py-10 text-center text-sm">
-                            Nothing has this name.
+                            {nothing}
                         </Command.Empty>
                         {dashboard && (
                             <Command.Group heading="Period" className={group}>
