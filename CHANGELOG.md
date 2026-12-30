@@ -21,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - If a site has only imported data, the card and the dashboard tell you that the script did not send a visit yet.
 - The chart is a line with a light area below it. A thinner gray line shows the comparison period, and a dotted line shows a period that is not complete. The cards of the sites also show a line.
 
+### Fixed
+
+- The chart by hour was empty for a day of the imported history, and the page gave no reason. The history has one total for each day and no hours. The dashboard now tells you this. If the day also has measured visits, the chart shows their hours.
+
 ## [0.7.1] - 2026-12-29
 
 ### Changed

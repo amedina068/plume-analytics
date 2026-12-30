@@ -140,8 +140,7 @@ function Dashboard({
                     className="bg-accent mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md px-4 py-2 text-sm"
                 >
                     <span className="min-w-0 flex-1">
-                        These numbers come from an import. The script on {site.domain} did not send a visit yet. An
-                        import has totals for each day, and not for each hour.
+                        These numbers come from an import. The script on {site.domain} did not send a visit yet.
                     </span>
                     <Button variant="outline" size="sm" asChild>
                         <Link href={`/sites/${site.domain}/settings#script`}>Get the script</Link>

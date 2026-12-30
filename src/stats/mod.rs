@@ -22,7 +22,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 use crate::models::goal::{VISIT_PREFIX, visited_path};
 use crate::models::{Goal, Site};
 use query::{Body, Column, Dimension, Filter, Metric, Query};
-use range::Unit;
+use range::{Range, Unit};
 use sql::{Source, Sql};
 
 #[derive(Debug, Serialize)]
@@ -48,6 +48,9 @@ pub struct Meta {
     pub days: Option<[String; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_rows: Option<usize>,
+    /// The period has imported days, and a chart by hour cannot show them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub without_imported: bool,
 }
 
 impl Report {
@@ -218,6 +221,7 @@ async fn execute(parts: &[Part<'_>]) -> laravel::Result<Report> {
         Dimension::Time(unit) => Some(*unit),
         _ => None,
     });
+    let without_imported = query.include.time_labels && unit == Some(Unit::Hour) && leaves_out_imported(parts).await?;
 
     Ok(Report {
         results: results.into_iter().skip(query.offset).take(query.limit).collect(),
@@ -230,6 +234,7 @@ async fn execute(parts: &[Part<'_>]) -> laravel::Result<Report> {
                 .time_labels
                 .then(|| [query.range.first.to_string(), query.range.last.to_string()]),
             total_rows,
+            without_imported,
         },
         comparison: None,
     })
@@ -845,6 +850,26 @@ async fn read_imported(site: &Site, query: &Query) -> laravel::Result<Groups> {
     }
 
     Ok(groups)
+}
+
+/// `true` when the same report with no hours has imported rows. They never have revenue.
+async fn leaves_out_imported(parts: &[Part<'_>]) -> laravel::Result<bool> {
+    for (site, query) in parts {
+        let without_hours = Query {
+            range: Range {
+                full_days: true,
+                ..query.range.clone()
+            },
+            dimensions: query.dimensions.iter().filter(|item| !is_time(item)).cloned().collect(),
+            ..query.clone()
+        };
+        let counts_visitors = query.metrics.iter().any(|metric| !metric.of_revenue());
+        if counts_visitors && !read_imported(site, &without_hours).await?.is_empty() {
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
 }
 
 /// The local day of the first visit.

@@ -112,6 +112,8 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 | Device | `device`, `browser`, `browser_version`, `os`, `os_version` |
 | Event | `event`, `goal`, `prop:<name>` |
 
+The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h`, does not include it.
+
 ### Filters
 
 A filter is a list with a dimension, an operator and the values: `["page", "contains", ["/blog"]]`. The operators are `is`, `is_not`, `contains` and `contains_not`. A row matches if it has one of the values.

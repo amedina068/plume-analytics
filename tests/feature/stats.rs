@@ -1,10 +1,11 @@
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{Visitor, query, report};
-use app::models::{Goal, Site, api_key};
+use app::models::{Goal, Site, User, api_key};
 
 async fn shop(app: &Application) -> laravel::Result<Site> {
     let site = Site::factory().create().await?;
@@ -146,6 +147,57 @@ async fn days_use_the_time_zone_of_the_site(app: Application) -> laravel::Result
 
     let body = json!({ "metrics": ["visitors"], "period": "today", "by": ["hour"] });
     assert_eq!(query(&app, &site, body).await?, json!([["2026-05-05 00:00:00", 1]]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chart_by_hour_tells_that_it_leaves_out_the_imported_days(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut site = Site::factory().create().await?;
+    laravel::model::update!(site {
+        timezone: "America/Mexico_City"
+    })
+    .await?;
+    let id = site.id;
+    // The import has the first day of the script too.
+    db::query!(
+        "INSERT INTO imported (site_id, kind, day, value, visitors) VALUES ({id}, 'total', '2026-05-04', '', 5),
+            ({id}, 'page', '2026-05-04', '/', 5), ({id}, 'total', '2026-05-05', '', 3)"
+    )
+    .insert()
+    .await?;
+    app.travel_to("2026-05-05T16:00:00Z".parse::<Timestamp>()?);
+    Visitor::new(&app, &site, 1).view("/").await;
+
+    let url = format!("/sites/{}/query", site.domain);
+    let chart = async |url: &str, period: Value, by: &str, filters: Value| {
+        let body = json!({ "metrics": ["visitors"], "period": period, "by": [by], "filters": filters, "labels": true });
+        let report = app.post(url).acting_as(&user).json(body).await.json();
+        (
+            report["results"].as_array().map_or(0, Vec::len),
+            report["meta"]["without_imported"] == true,
+        )
+    };
+    let none = json!([]);
+    let day = |day: &str| json!([day, day]);
+
+    assert_eq!(chart(&url, json!("yesterday"), "hour", none.clone()).await, (0, true));
+    assert_eq!(chart(&url, day("2026-05-04"), "hour", none.clone()).await, (0, true));
+    assert_eq!(chart(&url, json!("today"), "hour", none.clone()).await, (1, true));
+    assert_eq!(chart(&url, json!("24h"), "hour", none.clone()).await, (1, true));
+    assert_eq!(chart(&url, day("2026-05-03"), "hour", none.clone()).await, (0, false));
+    // A chart by day has the imported days, and the last 30 minutes have no complete day.
+    assert_eq!(chart(&url, json!("yesterday"), "day", none.clone()).await, (1, false));
+    assert_eq!(chart(&url, json!("realtime"), "minute", none.clone()).await, (1, false));
+    // The imported rows can answer a filter of one dimension only.
+    let page = json!([["page", "is", ["/"]]]);
+    assert_eq!(chart(&url, json!("yesterday"), "hour", page).await, (0, true));
+    let country = json!([["country", "is", ["MX"]]]);
+    assert_eq!(chart(&url, json!("yesterday"), "hour", country).await, (0, false));
+
+    Site::factory().create().await?;
+    assert_eq!(chart("/all/query", json!("yesterday"), "hour", none).await, (0, true));
 
     Ok(())
 }
