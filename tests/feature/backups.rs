@@ -1,8 +1,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use laravel::Application;
+use laravel::db;
 use laravel::storage;
+use laravel::testing::prelude::*;
 
 fn with_bucket() -> Application {
     app::testing::configure()
@@ -61,6 +62,41 @@ async fn the_bucket_keeps_seven_backups(_app: Application) -> laravel::Result<()
     assert_eq!(copies[0], "plume-2026-05-03.sqlite.gz");
     assert_eq!(copies[6], "plume-2026-05-09.sqlite.gz");
     fs::remove_dir_all(&folder)?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_backup_with_an_error_leaves_no_file(_app: Application) -> laravel::Result<()> {
+    let folder = folder_with(&[])?;
+    // The compression cannot write its file, because a folder has the name.
+    fs::create_dir(folder.join("part.gz.tmp"))?;
+    assert!(app::backup::run(&folder).await.is_err());
+    assert!(!folder.join("part.tmp").exists());
+
+    // The copy is complete, but the command cannot delete the salts.
+    db::query!("ALTER TABLE salts RENAME TO missing").statement().await?;
+    let copy = folder.join("copy.sqlite");
+    assert!(app::backup::write(&copy).await.is_err());
+    assert!(!copy.exists());
+    fs::remove_dir_all(&folder)?;
+
+    Ok(())
+}
+
+#[laravel::test(app = with_bucket)]
+async fn the_doctor_finds_an_old_backup_in_the_bucket(app: Application) -> laravel::Result<()> {
+    let bucket = storage::fake("backups")?;
+    app.travel_to("2026-05-09T12:00:00Z".parse::<laravel::time::Timestamp>()?);
+
+    bucket.put("plume-2026-05-01.sqlite.gz", "old").await?;
+    app.command("doctor")
+        .await
+        .assert_output_contains("PROBLEM  The newest backup in the bucket is 8 days old");
+    bucket.put("plume-2026-05-08.sqlite.gz", "new").await?;
+    app.command("doctor")
+        .await
+        .assert_output_contains("ok       The newest backup in the bucket is plume-2026-05-08.sqlite.gz.");
 
     Ok(())
 }

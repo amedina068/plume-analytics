@@ -2,6 +2,7 @@ use std::io::Read as _;
 
 use std::fs;
 
+use laravel::db;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::json;
@@ -166,6 +167,61 @@ async fn a_command_adds_and_deletes_a_site(app: Application) -> laravel::Result<
     app.command("backup:run").await.assert_failed();
     app.command("backup:restore").await.assert_failed();
     app.command("backup:restore copy.sqlite").await.assert_failed();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_incorrect_email_or_domain_is_refused(app: Application) -> laravel::Result<()> {
+    // The command must refuse the email before it asks for the password.
+    app.command("user:create --email ana@")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("The email is not valid.");
+    let long = format!("{}test", "a.".repeat(130));
+    app.command(&format!("site:add {long}")).await.assert_failed();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_with_an_error_leaves_no_file(app: Application) -> laravel::Result<()> {
+    let site = Site::factory().create().await?;
+    let path = std::env::temp_dir().join(format!("plume-test-{}.csv", laravel::str::random(8)));
+    db::query!("ALTER TABLE imported RENAME TO missing").statement().await?;
+
+    app.command(&format!("export {} {}", site.domain, path.display()))
+        .await
+        .assert_failed();
+
+    assert!(!path.exists());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_demo_with_an_error_leaves_no_site(app: Application) -> laravel::Result<()> {
+    db::query!("CREATE TRIGGER stop BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'stop'); END")
+        .unprepared()
+        .await?;
+
+    app.command("demo").await.assert_failed();
+
+    assert!(Site::by_domain("demo.example").await?.is_none());
+
+    Ok(())
+}
+
+fn with_no_key() -> Application {
+    app::testing::configure().with_envs([("APP_KEY", "")]).create()
+}
+
+#[laravel::test(app = with_no_key)]
+async fn the_setup_url_needs_a_key(app: Application) -> laravel::Result<()> {
+    app.command("setup:url")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("APP_KEY is empty");
 
     Ok(())
 }

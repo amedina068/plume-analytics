@@ -12,6 +12,7 @@ use laravel::db::{self, DatabaseManager};
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
 use laravel::task;
+use laravel::time::civil::Date;
 
 use crate::config::filesystems::BACKUPS;
 use crate::config::plume::Plume;
@@ -29,6 +30,16 @@ pub async fn write(path: &Path) -> laravel::Result<()> {
             path.display()
         )));
     }
+    let written = copy(path).await;
+    if written.is_err() {
+        // A partial copy can have the salts.
+        let _ = std::fs::remove_file(path);
+    }
+
+    written
+}
+
+async fn copy(path: &Path) -> laravel::Result<()> {
     let target = path.to_string_lossy().into_owned();
     db::query!("VACUUM INTO {target}").statement().await?;
     // With a salt and an address, a reader of the copy can calculate the ID of a visitor. The copy must not have salts.
@@ -87,15 +98,13 @@ pub async fn run(folder: &Path) -> laravel::Result<()> {
     if part.exists() {
         std::fs::remove_file(&part)?;
     }
-    write(&part).await?;
     let packed = folder.join("part.gz.tmp");
-    task::spawn_blocking({
-        let (part, packed) = (part.clone(), packed.clone());
-        move || compress(&part, &packed)
-    })
-    .await??;
-    std::fs::rename(&packed, &path)?;
-    std::fs::remove_file(&part)?;
+    let made = pack(&part, &packed, &path).await;
+    let _ = std::fs::remove_file(&part);
+    if made.is_err() {
+        let _ = std::fs::remove_file(&packed);
+    }
+    made?;
 
     let mut copies: Vec<_> = std::fs::read_dir(folder)?
         .filter_map(Result::ok)
@@ -106,6 +115,18 @@ pub async fn run(folder: &Path) -> laravel::Result<()> {
     for old in copies.iter().rev().skip(keep()) {
         std::fs::remove_file(old)?;
     }
+
+    Ok(())
+}
+
+async fn pack(part: &Path, packed: &Path, path: &Path) -> laravel::Result<()> {
+    write(part).await?;
+    task::spawn_blocking({
+        let (part, packed) = (part.to_owned(), packed.to_owned());
+        move || compress(&part, &packed)
+    })
+    .await??;
+    std::fs::rename(packed, path)?;
 
     Ok(())
 }
@@ -151,9 +172,16 @@ pub async fn copies(disk: &Disk) -> laravel::Result<BTreeSet<String>> {
     Ok(files.into_iter().filter(|name| is_copy(name)).collect())
 }
 
-fn is_copy(name: &str) -> bool {
+pub fn is_copy(name: &str) -> bool {
     (name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX))
         && (name.ends_with(".sqlite") || name.ends_with(".sqlite.gz"))
+}
+
+/// The day in the name of a daily backup.
+pub fn day(name: &str) -> Option<Date> {
+    let name = name.strip_prefix(PREFIX).or_else(|| name.strip_prefix(OLD_PREFIX))?;
+
+    name.split('.').next()?.parse().ok()
 }
 
 fn keep() -> usize {

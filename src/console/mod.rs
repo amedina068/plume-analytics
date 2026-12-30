@@ -26,6 +26,11 @@ use crate::{backup, demo, export, reports, restore, two_factor};
 async fn setup_url(console: &mut Console) -> laravel::Result<()> {
     match setup::url().await? {
         Some(url) => console.line(url),
+        None if setup::is_open().await? => {
+            return Err(laravel::Error::msg(
+                "APP_KEY is empty, so the setup page has no address. Set APP_KEY, then start the server again.",
+            ));
+        }
         None => console.info("The setup is complete. The server has a user."),
     }
 
@@ -86,7 +91,11 @@ async fn create_demo(console: &mut Console) -> laravel::Result<()> {
     for path in ["/pricing", "/docs/**"] {
         create!(Goal { site_id: site.id, path }).await?;
     }
-    demo::fill(&site).await?;
+    if let Err(error) = demo::fill(&site).await {
+        // If the empty site stays, the next run stops, because the site exists.
+        site.erase().await?;
+        return Err(error);
+    }
     console.info(format!("Site {DOMAIN} created."));
 
     Ok(())
@@ -109,6 +118,9 @@ async fn create_user(
     }
     .trim()
     .to_lowercase();
+    if !is_email(&email) {
+        return Err(laravel::Error::msg("The email is not valid."));
+    }
     let password = match password {
         Some(password) => password,
         None => {
@@ -118,9 +130,6 @@ async fn create_user(
                 .await?
         }
     };
-    if !email.contains('@') {
-        return Err(laravel::Error::msg("The email is not valid."));
-    }
     if password.chars().count() < 10 {
         return Err(laravel::Error::msg("The password must have 10 characters or more."));
     }
@@ -145,6 +154,13 @@ async fn create_user(
     }
 
     Ok(())
+}
+
+/// The rules of the setup page are not available to a command.
+fn is_email(text: &str) -> bool {
+    text.split_once('@').is_some_and(|(name, host)| {
+        !name.is_empty() && !host.is_empty() && !host.contains('@') && !text.contains(char::is_whitespace)
+    })
 }
 
 /// Turn off the second step of the login of a user. Use it when the person lost the phone and the recovery codes.
@@ -175,7 +191,7 @@ async fn add_site(
     console: &mut Console,
 ) -> laravel::Result<()> {
     let domain = normalize_domain(&domain);
-    if !is_domain(&domain) {
+    if domain.len() > 253 || !is_domain(&domain) {
         return Err(laravel::Error::msg(format!(
             "The domain {domain} is not valid. Use a domain like example.com."
         )));
@@ -330,12 +346,23 @@ async fn export_site(
             path.display()
         )));
     }
-    let mut file = std::fs::File::create_new(&path)?;
+    // Only a file that this command made can go away after an error.
+    let file = std::fs::File::create_new(&path)?;
+    if let Err(error) = write_export(site, file).await {
+        // A file with only a part of the days looks like a complete export.
+        let _ = std::fs::remove_file(&path);
+        return Err(error);
+    }
+    console.info(format!("Wrote {}.", path.display()));
+
+    Ok(())
+}
+
+async fn write_export(site: Site, mut file: std::fs::File) -> laravel::Result<()> {
     let mut parts = std::pin::pin!(export::csv(site));
     while let Some(part) = parts.try_next().await? {
         file.write_all(&part)?;
     }
-    console.info(format!("Wrote {}.", path.display()));
 
     Ok(())
 }
