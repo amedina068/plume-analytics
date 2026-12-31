@@ -123,7 +123,7 @@ fn tools() -> Value {
                         "type": "array",
                         "description": "A list of filters, for example [[\"country\", \"is\", [\"MX\"]]]. The operators are \
                             is, is_not, contains and contains_not. To join filters, use {\"any\": [...]}, \
-                            {\"all\": [...]} or {\"not\": filter}.",
+                            {\"all\": [...]} or {\"not\": filter} as an item of the list.",
                     },
                     "sort": list("Names of metrics or dimensions of the query. A minus sign before a name sorts from \
                         high to low, for example -visitors."),

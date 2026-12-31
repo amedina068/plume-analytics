@@ -125,10 +125,16 @@ The imported history has one total for each day. A report by `hour` or `minute`,
 
 A filter is a list with a dimension, an operator and the values: `["page", "contains", ["/blog"]]`. The operators are `is`, `is_not`, `contains` and `contains_not`. A row matches if it has one of the values.
 
-A report uses all its filters together. For other groups, use an object:
+`filters` is a list, and a report uses all its filters together:
 
 ```json
-{ "any": [["source", "is", "Google"], ["country", "is", "MX"]] }
+{ "filters": [["page", "contains", ["/blog"]], ["country", "is", ["MX"]]] }
+```
+
+For other groups, use an object. It can be the value of `filters`, or an item of the list:
+
+```json
+{ "filters": { "any": [["source", "is", "Google"], ["country", "is", "MX"]] } }
 ```
 
 `any` needs one filter to match, `all` needs each one, and `{"not": filter}` needs the opposite.

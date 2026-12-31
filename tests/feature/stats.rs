@@ -106,6 +106,12 @@ async fn filters_combine(app: Application) -> laravel::Result<()> {
             2,
         ),
         (json!([{ "not": ["source", "is", "Google"] }]), 3),
+        // One group does not need a list.
+        (json!({ "not": ["source", "is", "Google"] }), 3),
+        (
+            json!({ "any": [["source", "is", "Google"], ["page", "is", "/blog/a"]] }),
+            2,
+        ),
         (json!([["page", "is", ["' OR 1=1 --"]]]), 0),
     ];
     for (filters, visitors) in cases {
