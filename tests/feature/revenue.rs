@@ -108,6 +108,12 @@ async fn only_a_person_with_access_sees_the_revenue(app: Application) -> laravel
         .form(json!({ "timezone": "UTC", "public": true, "currency": "euro" }))
         .await
         .assert_invalid(&["currency"]);
+    // The first letters of "pesos" are not the code of a currency.
+    app.put(format!("{path}/settings"))
+        .acting_as(&user)
+        .form(json!({ "timezone": "UTC", "public": true, "currency": "PES" }))
+        .await
+        .assert_invalid(&["currency"]);
     app.put(format!("{path}/settings"))
         .acting_as(&user)
         .form(json!({ "timezone": "UTC", "public": true, "currency": "eur" }))

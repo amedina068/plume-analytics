@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The settings accepted a currency code that does not exist, for example `PES`, and the revenue went away from the dashboard. Plume now refuses this code, and the field has a list of the currencies.
 - The API refused a group such as `{ "any": [...] }` as the value of `filters`, and the documentation did not show that it needed a list. The API now accepts the two forms.
 - A query of the API or of the MCP server by two of `day`, `week` and `month` gave impossible dates, for example `0208-16-01`. It now gets an error.
 
