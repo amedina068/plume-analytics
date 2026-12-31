@@ -117,6 +117,8 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 | Device | `device`, `browser`, `browser_version`, `os`, `os_version` |
 | Event | `event`, `goal`, `prop:<name>` |
 
+A query can have only one of `day`, `week` and `month`.
+
 The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h` or `realtime`, does not include it.
 
 ### Filters
