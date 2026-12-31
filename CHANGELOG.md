@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The settings accepted a currency code that does not exist, for example `PES`, and the revenue went away from the dashboard. Plume now refuses this code, and the field has a list of the currencies.
+
 ## [0.10.1] - 2026-12-30
 
 ### Changed

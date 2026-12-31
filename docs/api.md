@@ -159,7 +159,7 @@ These endpoints need an API key that can change the sites. Select this option on
 |---|---|---|
 | `POST /api/v1/sites` | `{"domain": "example.com", "timezone": "UTC"}` | `201` with the site |
 | `GET /api/v1/sites/<domain>` | | The site, its goals and its funnels |
-| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true, "currency": "USD"}`. Each field is optional. | The site |
+| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true, "currency": "USD"}`. Each field is optional. The currency is a code of ISO 4217. | The site |
 | `DELETE /api/v1/sites/<domain>` | | `202`. The server deletes the site and all its data in the background. |
 | `POST /api/v1/sites/<domain>/goals` | `{"path": "/thanks"}` | `201` with the `id` of the goal |
 | `DELETE /api/v1/sites/<domain>/goals/<id>` | | `204` |

@@ -13,7 +13,7 @@ use super::invitations;
 use super::stats_api::{error, find, scope};
 use crate::models::api_key::Scope;
 use crate::models::note::MAX_TEXT;
-use crate::models::site::{is_currency, is_domain, normalize_domain};
+use crate::models::site::{is_domain, is_known_currency, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Funnel, Goal, Note, Site, User};
 
@@ -130,8 +130,10 @@ pub async fn update(Params(domain): Params<String>, request: Request) -> laravel
     }
     let public = input.public.unwrap_or(site.public);
     let currency = input.currency.unwrap_or_else(|| site.currency.clone());
-    if !is_currency(&currency) {
-        return Ok(refuse("The currency must have three capital letters, for example USD."));
+    if currency != site.currency && !is_known_currency(&currency) {
+        return Ok(refuse(
+            "The currency must be a code of ISO 4217 in capital letters, for example USD.",
+        ));
     }
     update!(site {
         timezone,
