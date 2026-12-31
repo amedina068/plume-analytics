@@ -409,6 +409,12 @@ impl Body {
         if dimensions.len() > MAX_DIMENSIONS {
             return Err(format!("The query can have a maximum of {MAX_DIMENSIONS} dimensions."));
         }
+        // The daily totals have one column for the date.
+        let of_days =
+            |dimension: &&Dimension| matches!(dimension, Dimension::Time(Unit::Day | Unit::Week | Unit::Month));
+        if dimensions.iter().filter(of_days).count() > 1 {
+            return Err("The query can have only one of the dimensions day, week and month.".to_owned());
+        }
         for dimension in &dimensions {
             if let Dimension::Time(unit) = dimension
                 && (range.end - range.start) / unit.seconds() > MAX_INTERVALS
