@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { hasGoal, intervals, readView, type View, withFilter } from './dashboard';
+import { dimensionLabel, hasGoal, intervals, readView, type View, withFilter } from './dashboard';
 import type { Filter } from './stats';
 
 vi.mock('@inertiajs/react', () => ({ router: {} }));
@@ -12,6 +12,16 @@ const filters = (...values: unknown[]) =>
     read(`?${new URLSearchParams(values.map((value) => ['f', JSON.stringify(value)])).toString()}`).filters;
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('dimensionLabel', () => {
+    it('gives a text for each name', () => {
+        expect(dimensionLabel('utm_source')).not.toBe('utm_source');
+        for (const name of ['constructor', '__proto__']) {
+            expect(dimensionLabel(name)).toBe(name);
+            expect(dimensionLabel(`prop:${name}`)).toBe(name);
+        }
+    });
+});
 
 describe('readView', () => {
     it('opens the last view of the person', () => {

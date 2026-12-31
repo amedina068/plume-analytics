@@ -27,7 +27,7 @@ import {
     Volume2,
 } from 'lucide-react';
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { cn, own } from '@/lib/utils';
 
 const files = import.meta.glob<string>('../../../icons/*.svg', {
     eager: true,
@@ -118,7 +118,7 @@ export function Mark({ dimension, value }: { dimension: string; value: string })
     const key = value.toLowerCase();
     // The version lists have rows such as "Chrome 140".
     const name = key.replace(/ [\d.]+$/, '');
-    const logo = files[`../../../icons/${LOGOS[name] ?? name}.svg`];
+    const logo = files[`../../../icons/${own(LOGOS, name) ?? name}.svg`];
 
     if (logo) {
         return (
@@ -128,12 +128,13 @@ export function Mark({ dimension, value }: { dimension: string; value: string })
         );
     }
 
+    const icon = own(ICONS, name);
     const ofSource = ['source', 'referrer', 'utm_source'].includes(dimension);
-    if (ofSource && !ICONS[name] && !key.startsWith('(')) return <Monogram name={value} />;
+    if (ofSource && !icon && !key.startsWith('(')) return <Monogram name={value} />;
     const page = dimension.endsWith('page');
     const visit = dimension === 'goal' && value.startsWith('Visit ');
     const Icon =
-        page && value === '/' ? House : visit ? FileText : (ICONS[name] ?? BY_DIMENSION[dimension] ?? CircleHelp);
+        page && value === '/' ? House : visit ? FileText : (icon ?? own(BY_DIMENSION, dimension) ?? CircleHelp);
 
     return (
         <span className={cn(TILE, 'bg-tint text-tint-foreground')} aria-hidden>

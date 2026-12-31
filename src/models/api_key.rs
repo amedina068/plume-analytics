@@ -21,11 +21,11 @@ impl Scope {
 
 /// A key that only reads.
 pub async fn create(name: &str, scope: Scope) -> laravel::Result<String> {
-    store(name, scope, false).await
+    store(name, scope, false, None).await
 }
 
-/// Store a new key and return its plain token. Only the hash is stored.
-pub async fn store(name: &str, scope: Scope, manage: bool) -> laravel::Result<String> {
+/// Store a new key and return its plain token. Only the hash is stored. The key goes away with its creator.
+pub async fn store(name: &str, scope: Scope, manage: bool, creator: Option<u64>) -> laravel::Result<String> {
     let known = db::query!("SELECT 1 FROM api_keys WHERE name = {name}")
         .scalar::<i64>()
         .await?;
@@ -44,8 +44,8 @@ pub async fn store(name: &str, scope: Scope, manage: bool) -> laravel::Result<St
     };
 
     db::query!(
-        "INSERT INTO api_keys (name, token_hash, created_at, site_id, manage)
-         VALUES ({name}, {hash}, {now}, {site_id}, {manage})"
+        "INSERT INTO api_keys (name, token_hash, created_at, site_id, manage, created_by)
+         VALUES ({name}, {hash}, {now}, {site_id}, {manage}, {creator})"
     )
     .insert()
     .await?;
@@ -61,6 +61,16 @@ pub async fn can_manage(token: &str) -> laravel::Result<bool> {
         .await?;
 
     Ok(found.is_some())
+}
+
+/// The administrator who created the key, or `None` for a key of the command line.
+pub async fn creator(token: &str) -> laravel::Result<Option<u64>> {
+    let hash = hash(token);
+    let found: Vec<(Option<u64>,)> = db::query!("SELECT created_by FROM api_keys WHERE token_hash = {hash}")
+        .select_as()
+        .await?;
+
+    Ok(found.first().and_then(|(id,)| *id))
 }
 
 /// Returns `None` when the key does not exist.

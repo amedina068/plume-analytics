@@ -42,13 +42,17 @@ pub async fn write(path: &Path) -> laravel::Result<()> {
 async fn copy(path: &Path) -> laravel::Result<()> {
     let target = path.to_string_lossy().into_owned();
     db::query!("VACUUM INTO {target}").statement().await?;
-    // With a salt and an address, a reader of the copy can calculate the ID of a visitor. The copy must not have salts.
+    // With a salt and an address, a reader of the copy can calculate the ID of a visitor. A session has the addresses that
+    // the person opened, for example an invitation that still works. The copy must not have salts or sessions.
     let copy = laravel::resolve::<DatabaseManager>()
         .await?
         .connect(ConnectionConfig::new(format!("sqlite://{target}?journal_mode=delete")))?;
-    db::query!(copy, "PRAGMA secure_delete = ON; DELETE FROM salts;")
-        .unprepared()
-        .await?;
+    db::query!(
+        copy,
+        "PRAGMA secure_delete = ON; DELETE FROM salts; DELETE FROM sessions;"
+    )
+    .unprepared()
+    .await?;
 
     Ok(())
 }

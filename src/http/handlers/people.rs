@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::invitations;
 use crate::models::user::Role;
 use crate::models::{Site, User};
-use crate::two_factor;
+use crate::{reports, two_factor};
 
 #[derive(Serialize)]
 struct Person {
@@ -112,9 +112,9 @@ pub async fn store(
         Some(person) => {
             inertia::flash("known", true)?;
             let sites = person.site_ids().await?.unwrap_or_default();
-            invitations::invite(&person.email, person.role, person.all_sites, &sites).await?
+            invitations::invite(&person.email, person.role, person.all_sites, &sites, Some(me.id)).await?
         }
-        None => invitations::invite(&input.email, input.role, input.all_sites, &input.sites).await?,
+        None => invitations::invite(&input.email, input.role, input.all_sites, &input.sites, Some(me.id)).await?,
     };
     inertia::flash("link", link)?;
 
@@ -171,6 +171,10 @@ pub async fn update(
     .await?;
     person.set_sites(&input.sites).await?;
     invitations::revoke(&person.email).await?;
+    if !person.is_admin() {
+        end_admin(person.id).await?;
+    }
+    reports::forget_recipient(&person.email, person.site_ids().await?).await?;
     inertia::flash("toast", "Access changed.")?;
 
     Ok(Redirect::back())
@@ -179,10 +183,23 @@ pub async fn update(
 pub async fn destroy(Authenticated(me): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
     let person = other(&me, id).await?;
     invitations::revoke(&person.email).await?;
+    reports::forget_recipient(&person.email, Some(Vec::new())).await?;
     person.delete().await?;
     inertia::flash("toast", "Person deleted.")?;
 
     Ok(Redirect::back())
+}
+
+/// What an administrator created must not give back the access that this person lost.
+async fn end_admin(id: u64) -> laravel::Result<()> {
+    db::query!("DELETE FROM api_keys WHERE created_by = {id}")
+        .delete()
+        .await?;
+    db::query!("DELETE FROM invitations WHERE created_by = {id}")
+        .delete()
+        .await?;
+
+    Ok(())
 }
 
 /// Another administrator can delete a site while the form is open.

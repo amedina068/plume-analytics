@@ -133,7 +133,13 @@ pub async fn person(profile: &social::User) -> laravel::Result<Result<User, &'st
     }
 
     // An open invitation also has the role and the sites.
-    if let Some(invitation) = invitations::find_by_email(&email).await? {
+    let invitation = invitations::find_by_email(&email).await?;
+    if !confirmed && invitation.as_ref().is_some_and(invitations::Invitation::is_for_admin) {
+        return Ok(Err(
+            "The provider did not confirm your email address. Open the link of your invitation and choose a password.",
+        ));
+    }
+    if let Some(invitation) = invitation {
         let password = laravel::str::random(40);
         if let Some(mut user) = invitations::use_up(invitation, password.as_str().into()).await? {
             link(&mut user, profile).await?;

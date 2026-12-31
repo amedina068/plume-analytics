@@ -93,6 +93,12 @@ impl Sql {
             (Dimension::Hostname, Source::Events) => self.push("e.hostname"),
             (Dimension::Hostname, Source::Visits) => self.push("v.hostname"),
             (Dimension::Name | Dimension::Goal, _) => self.push("e.name"),
+            // SQLite cannot read these names in a JSON path. This way is slower.
+            (Dimension::Prop(key), _) if key.contains(|sign: char| sign.is_control() || matches!(sign, '"' | '\\')) => {
+                self.push("ifnull((SELECT value FROM json_each(e.props) WHERE key = ")
+                    .text(key.clone())
+                    .push("), '')")
+            }
             (Dimension::Prop(key), _) => self
                 .push("ifnull(json_extract(e.props, ")
                 .text(format!("$.\"{key}\""))

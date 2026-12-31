@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 #[laravel::test]
 async fn a_key_that_can_manage_changes_the_sites(app: Application) -> laravel::Result<()> {
-    let key = api_key::store("manager", Scope::AllSites, true).await?;
+    let key = api_key::store("manager", Scope::AllSites, true, None).await?;
     let post = async |path: &str, body: Value| app.post(path).token(&key).json(body).await;
 
     post("/api/v1/sites", json!({ "domain": "no" }))
@@ -57,7 +57,7 @@ async fn a_key_that_can_manage_changes_the_sites(app: Application) -> laravel::R
 async fn an_invitation_of_the_api_does_not_give_more_access(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
     let person = User::factory().create().await?;
-    let key = api_key::store("one", Scope::Site(site.id), true).await?;
+    let key = api_key::store("one", Scope::Site(site.id), true, None).await?;
     let path = format!("/api/v1/sites/{}/invitations", site.domain);
     let invite = async |email: &str, role: &str| {
         app.post(&path)
@@ -81,7 +81,7 @@ async fn the_other_keys_do_not_change_a_site(app: Application) -> laravel::Resul
     let site = Site::factory().create().await?;
     let other = Site::factory().create().await?;
     let reader = api_key::create("reader", Scope::AllSites).await?;
-    let one = api_key::store("one", Scope::Site(site.id), true).await?;
+    let one = api_key::store("one", Scope::Site(site.id), true, None).await?;
     let path = format!("/api/v1/sites/{}", site.domain);
 
     app.delete(&path).await.assert_unauthorized();

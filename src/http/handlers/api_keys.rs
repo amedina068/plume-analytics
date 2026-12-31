@@ -74,7 +74,7 @@ pub struct NewKey {
 }
 
 /// The plain token is in the flash data one time. After that, nobody can read it again.
-pub async fn store(Valid(input): Valid<NewKey>) -> laravel::Result<Redirect> {
+pub async fn store(Authenticated(user): Authenticated<User>, Valid(input): Valid<NewKey>) -> laravel::Result<Redirect> {
     let name = &input.name;
     if db::query!("SELECT 1 FROM api_keys WHERE name = {name}")
         .scalar::<i64>()
@@ -90,7 +90,8 @@ pub async fn store(Valid(input): Valid<NewKey>) -> laravel::Result<Redirect> {
             None => invalid!(site => "This site does not exist."),
         },
     };
-    inertia::flash("token", api_key::store(name, scope, input.manage).await?)?;
+    let token = api_key::store(name, scope, input.manage, Some(user.id)).await?;
+    inertia::flash("token", token)?;
 
     Ok(Redirect::back())
 }

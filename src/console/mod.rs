@@ -269,7 +269,7 @@ async fn create_key(
         Some(domain) => Scope::Site(find_site(&domain).await?.id),
         None => Scope::AllSites,
     };
-    let token = api_key::store(name.trim(), scope, manage).await?;
+    let token = api_key::store(name.trim(), scope, manage, None).await?;
     console.line(token);
 
     Ok(())

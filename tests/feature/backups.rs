@@ -100,3 +100,19 @@ async fn the_doctor_finds_an_old_backup_in_the_bucket(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_backup_has_no_session(_app: Application) -> laravel::Result<()> {
+    db::query!("INSERT INTO sessions (id, payload, last_activity) VALUES ('one', '/invitations/secret', 1)")
+        .insert()
+        .await?;
+    let folder = folder_with(&[])?;
+    let copy = folder.join("copy.sqlite");
+    app::backup::write(&copy).await?;
+
+    let bytes = fs::read(&copy)?;
+    assert!(!bytes.windows(19).any(|part| part == b"/invitations/secret"));
+    fs::remove_dir_all(&folder)?;
+
+    Ok(())
+}

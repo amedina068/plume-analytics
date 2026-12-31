@@ -1,4 +1,5 @@
 use app::models::User;
+use laravel::task;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -48,6 +49,21 @@ async fn the_setup_link_creates_the_first_user_one_time(app: Application) -> lar
         .form(form(&token, "long-password"))
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_requests_at_the_same_time_create_one_administrator(app: Application) -> laravel::Result<()> {
+    let output = app.command("setup:url").await;
+    let link = output.output().lines().find(|line| line.contains("/setup?token="));
+    let token = link.and_then(|line| line.trim().split_once('=')).expect("a token").1;
+    let form = |email: &str| json!({ "token": token, "email": email, "password": "long-password", "password_confirmation": "long-password" });
+    task::join!(
+        async { app.post("/setup").form(form("ana@example.com")).await },
+        async { app.post("/setup").form(form("ben@example.com")).await },
+    );
+    assert_eq!(User::query().get().await?.len(), 1);
 
     Ok(())
 }
