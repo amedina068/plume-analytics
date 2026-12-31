@@ -1,7 +1,7 @@
 //! The request body of a report. The API, the MCP server and the dashboard use the same body.
 
 use laravel::time::{Timestamp, civil::Date, tz::TimeZone};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error as _};
 use serde_json::Value;
 
 use super::range::{Range, Unit};
@@ -24,7 +24,7 @@ pub struct Body {
     period: Value,
     #[serde(default)]
     by: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "one_or_more")]
     filters: Vec<Value>,
     #[serde(default)]
     sort: Vec<String>,
@@ -141,6 +141,17 @@ pub fn explain(error: &serde_json::Error) -> String {
         format!("The query is not valid: {reason}.")
     } else {
         format!("The body is not valid JSON: {reason}.")
+    }
+}
+
+/// Reads a list of filters, or one group such as `{"any": [...]}`.
+fn one_or_more<'de, D: Deserializer<'de>>(source: D) -> Result<Vec<Value>, D::Error> {
+    match Value::deserialize(source)? {
+        Value::Array(filters) => Ok(filters),
+        group @ Value::Object(_) => Ok(vec![group]),
+        _ => Err(D::Error::custom(
+            "the filters must be a list, for example [[\"country\", \"is\", [\"MX\"]]]",
+        )),
     }
 }
 
@@ -408,6 +419,12 @@ impl Body {
         }
         if dimensions.len() > MAX_DIMENSIONS {
             return Err(format!("The query can have a maximum of {MAX_DIMENSIONS} dimensions."));
+        }
+        // The daily totals have one column for the date.
+        let of_days =
+            |dimension: &&Dimension| matches!(dimension, Dimension::Time(Unit::Day | Unit::Week | Unit::Month));
+        if dimensions.iter().filter(of_days).count() > 1 {
+            return Err("The query can have only one of the dimensions day, week and month.".to_owned());
         }
         for dimension in &dimensions {
             if let Dimension::Time(unit) = dimension

@@ -106,6 +106,12 @@ async fn filters_combine(app: Application) -> laravel::Result<()> {
             2,
         ),
         (json!([{ "not": ["source", "is", "Google"] }]), 3),
+        // One group does not need a list.
+        (json!({ "not": ["source", "is", "Google"] }), 3),
+        (
+            json!({ "any": [["source", "is", "Google"], ["page", "is", "/blog/a"]] }),
+            2,
+        ),
         (json!([["page", "is", ["' OR 1=1 --"]]]), 0),
     ];
     for (filters, visitors) in cases {
@@ -259,6 +265,8 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
         json!({ "site": site.domain, "metrics": ["bounce_rate"], "period": "today", "by": ["goal"] }),
         json!({ "site": site.domain, "period": "today" }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "limt": 5 }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "by": ["day", "week"] }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "12mo", "by": ["time", "week"] }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "limit": 10_001 }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "sort": ["-pageviews"] }),
     ] {
