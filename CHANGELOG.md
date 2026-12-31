@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- A query of the API or of the MCP server by two of `day`, `week` and `month` gave impossible dates, for example `0208-16-01`. It now gets an error.
+
 ## [0.10.1] - 2026-12-30
 
 ### Changed
