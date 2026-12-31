@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The API refused a group such as `{ "any": [...] }` as the value of `filters`, and the documentation did not show that it needed a list. The API now accepts the two forms.
+
 ## [0.10.1] - 2026-12-30
 
 ### Changed
