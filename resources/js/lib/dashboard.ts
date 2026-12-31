@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { csrfToken, type Filter, type Operator, type Query } from './stats';
+import { own } from './utils';
 
 export interface Site {
     domain: string;
@@ -76,7 +77,7 @@ export const OPERATORS: [Operator, string][] = [
 ];
 
 export function dimensionLabel(dimension: string) {
-    return DIMENSIONS[dimension] ?? dimension.replace('prop:', '');
+    return own(DIMENSIONS, dimension) ?? dimension.replace('prop:', '');
 }
 
 export interface View {

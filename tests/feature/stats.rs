@@ -93,6 +93,23 @@ async fn it_reports_custom_properties(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
+/// Anyone can send an event with any name of a property.
+#[laravel::test]
+async fn each_name_of_a_property_has_a_report(app: Application) -> laravel::Result<()> {
+    let site = Site::factory().create().await?;
+    for name in ["a\\", "a\"b", "\0", "a\nb", "a.b", "$[0]", "[0]", "\u{202e}"] {
+        Visitor::new(&app, &site, 1)
+            .event("Test", "/", json!({ name: "yes" }))
+            .await;
+        let dimension = format!("prop:{name}");
+        let filters = json!([[dimension, "is", ["yes"]]]);
+        let body = json!({ "metrics": ["events"], "period": "today", "by": [dimension], "filters": filters });
+        assert_eq!(query(&app, &site, body).await?, json!([["yes", 1]]), "{name:?}");
+    }
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn filters_combine(app: Application) -> laravel::Result<()> {
     let site = shop(&app).await?;
@@ -261,7 +278,7 @@ async fn the_api_needs_a_key_and_a_valid_query(app: Application) -> laravel::Res
         json!({ "site": site.domain, "metrics": [], "period": "today" }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "soon" }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "filters": [["page", "matches", ["a"]]] }),
-        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "by": ["prop:a\"b"] }),
+        json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "by": ["prop:"] }),
         json!({ "site": site.domain, "metrics": ["bounce_rate"], "period": "today", "by": ["goal"] }),
         json!({ "site": site.domain, "period": "today" }),
         json!({ "site": site.domain, "metrics": ["visitors"], "period": "today", "limt": 5 }),

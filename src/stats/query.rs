@@ -208,8 +208,7 @@ impl Dimension {
     fn parse(name: &str) -> Result<Self, String> {
         let error = || format!("The dimension {name} is not supported.");
         if let Some(key) = name.strip_prefix("prop:") {
-            // SQLite has no escape for a quote in a JSON path.
-            return if key.is_empty() || key.contains('"') {
+            return if key.is_empty() {
                 Err(error())
             } else {
                 Ok(Self::Prop(key.to_owned()))

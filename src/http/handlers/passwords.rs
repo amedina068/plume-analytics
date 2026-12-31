@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia;
 use laravel::prelude::*;
 
-use super::invitations;
+use super::{invitations, password_resets};
 use crate::models::User;
 
 #[laravel::input]
@@ -17,7 +17,7 @@ pub struct NewPassword {
     password_confirmation: Password,
 }
 
-/// The change ends the sessions of the other devices, and the link for a new password.
+/// The change ends the sessions of the other devices, and each link for a new password.
 pub async fn update(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
@@ -25,6 +25,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     auth.update_password(&input.password).await?;
     invitations::revoke(&user.email).await?;
+    password_resets::revoke(user.id).await?;
     inertia::flash("toast", "Password changed.")?;
 
     Ok(Redirect::back())

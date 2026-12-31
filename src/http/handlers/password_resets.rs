@@ -1,6 +1,7 @@
 //! A person who forgot the password gets a link by email. The link works one time, for 60 minutes.
 
 use laravel::auth::Passwords;
+use laravel::cache;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::mail::{self, Mailable};
@@ -51,6 +52,13 @@ pub async fn store(passwords: Passwords<User>, Valid(input): Valid<Forgotten>) -
     inertia::flash("sent", true)?;
 
     Ok(redirect!(create))
+}
+
+/// End the link that an email has. The framework has no function for this, so the key is the one of its `Passwords`.
+pub async fn revoke(user: u64) -> laravel::Result<()> {
+    cache::forget(&format!("password_reset:web:{user}")).await?;
+
+    Ok(())
 }
 
 #[laravel::query]
