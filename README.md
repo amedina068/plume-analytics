@@ -276,7 +276,7 @@ The provider confirms the email address. A person with this address in Plume, or
 
 The first login with a provider removes the password of the person. Administrators keep the password, because the provider can have a fault.
 
-If the provider does not confirm the email address, an administrator must log in with the password.
+If the provider does not confirm the email address, an administrator must log in with the password. A new administrator must open the link of the invitation and choose a password.
 
 A session of this login ends after two hours with no activity. If you remove a person from the provider, also delete the person in Plume.
 
@@ -322,7 +322,7 @@ CAUTION: You cannot undo this deletion. The backups keep the old data until the 
 
 ## Backups
 
-The server writes a compressed copy of the database to `/data/backups` each day and keeps seven copies. To make a copy with no compression now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs.
+The server writes a compressed copy of the database to `/data/backups` each day and keeps seven copies. To make a copy with no compression now, run `plume backup /data/copy.sqlite`. A copy does not have the salts of the visitor IDs or the sessions. After you restore it, a person who logs in with a provider must log in again.
 
 ### A second copy in a bucket
 

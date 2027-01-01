@@ -117,16 +117,24 @@ An unknown field gets an error, so a wrong name does not change a report silentl
 | Device | `device`, `browser`, `browser_version`, `os`, `os_version` |
 | Event | `event`, `goal`, `prop:<name>` |
 
+A query can have only one of `day`, `week` and `month`.
+
 The imported history has one total for each day. A report by `hour` or `minute`, or of a period without full days such as `24h` or `realtime`, does not include it.
 
 ### Filters
 
 A filter is a list with a dimension, an operator and the values: `["page", "contains", ["/blog"]]`. The operators are `is`, `is_not`, `contains` and `contains_not`. A row matches if it has one of the values.
 
-A report uses all its filters together. For other groups, use an object:
+`filters` is a list, and a report uses all its filters together:
 
 ```json
-{ "any": [["source", "is", "Google"], ["country", "is", "MX"]] }
+{ "filters": [["page", "contains", ["/blog"]], ["country", "is", ["MX"]]] }
+```
+
+For other groups, use an object. It can be the value of `filters`, or an item of the list:
+
+```json
+{ "filters": { "any": [["source", "is", "Google"], ["country", "is", "MX"]] } }
 ```
 
 `any` needs one filter to match, `all` needs each one, and `{"not": filter}` needs the opposite.
@@ -159,7 +167,7 @@ These endpoints need an API key that can change the sites. Select this option on
 |---|---|---|
 | `POST /api/v1/sites` | `{"domain": "example.com", "timezone": "UTC"}` | `201` with the site |
 | `GET /api/v1/sites/<domain>` | | The site, its goals and its funnels |
-| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true, "currency": "USD"}`. Each field is optional. | The site |
+| `PATCH /api/v1/sites/<domain>` | `{"timezone": "America/Mexico_City", "public": true, "currency": "USD"}`. Each field is optional. The currency is a code of ISO 4217. | The site |
 | `DELETE /api/v1/sites/<domain>` | | `202`. The server deletes the site and all its data in the background. |
 | `POST /api/v1/sites/<domain>/goals` | `{"path": "/thanks"}` | `201` with the `id` of the goal |
 | `DELETE /api/v1/sites/<domain>/goals/<id>` | | `204` |

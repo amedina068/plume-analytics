@@ -3,7 +3,7 @@ import { ArrowLeft, Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyBox } from '@/components/copy-box';
-import { Field, TextArea, TimezoneField } from '@/components/field';
+import { Field, TextArea, CurrencyField, TimezoneField } from '@/components/field';
 import { FrameworkHelp } from '@/components/dashboard/welcome';
 import { Transfers } from '@/components/transfers';
 import { Button } from '@/components/ui/button';
@@ -422,11 +422,9 @@ function SiteForm({ site, link, active, open, sendsEmail, myAddress }: SiteFormP
                         required
                         error={errors.timezone}
                     />
-                    <Field
-                        label="Currency"
+                    <CurrencyField
                         value={data.currency}
                         onChange={(event) => setData('currency', event.target.value.toUpperCase())}
-                        maxLength={3}
                         required
                         hint="The reports add only the revenue in this currency. Plume does not convert money."
                         error={errors.currency}

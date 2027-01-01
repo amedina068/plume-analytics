@@ -77,7 +77,7 @@ async fn a_person_of_the_domain_gets_an_account(app: Application) -> laravel::Re
 #[laravel::test(app = with_google)]
 async fn an_invitation_gives_its_access(app: Application) -> laravel::Result<()> {
     let site = Site::factory().create().await?;
-    invitations::invite("ben@other.test", Role::Editor, false, &[site.id]).await?;
+    invitations::invite("ben@other.test", Role::Editor, false, &[site.id], None).await?;
 
     let _google = google("1", "Ben@Other.test");
     app.get(CALLBACK).await.assert_redirect_to("/");
@@ -102,7 +102,7 @@ async fn only_an_administrator_can_use_a_password(app: Application) -> laravel::
     login(&admin.email).await.assert_redirect_to("/");
 
     // A link for a password does not log in.
-    let link = invitations::invite("ana@corp.test", Role::Viewer, true, &[]).await?;
+    let link = invitations::invite("ana@corp.test", Role::Viewer, true, &[], None).await?;
     let path = link.strip_prefix("http://localhost").expect("a local address");
     app.post(path)
         .form(json!({ "password": "a-new-password", "password_confirmation": "a-new-password" }))
@@ -186,7 +186,19 @@ async fn openid_connect_reads_the_addresses_of_the_server(app: Application) -> l
         .await
         .assert_redirect_to("/login");
     let admin = User::query().filter(User::id.eq(admin.id)).first().await?;
-    assert_eq!(admin.expect("a person").provider, None);
+    let admin = admin.expect("a person");
+    assert_eq!(admin.provider, None);
+
+    // It also cannot open the invitation of an administrator. The link still works.
+    admin.delete().await?;
+    invitations::invite("ana@corp.test", Role::Admin, false, &[], None).await?;
+    let (response, state) = start().await;
+    app.get(format!("/auth/oidc/callback?code=c&state={state}"))
+        .with_cookies_from(&response)
+        .await
+        .assert_redirect_to("/login");
+    assert!(User::query().first().await?.is_none());
+    assert!(invitations::find_by_email("ana@corp.test").await?.is_some());
 
     Ok(())
 }
@@ -267,7 +279,7 @@ async fn an_invitation_does_not_skip_the_required_second_step(app: Application) 
         .update()
         .await?;
     two_factor::set_required(true).await?;
-    let link = invitations::invite(&user.email, Role::Viewer, true, &[]).await?;
+    let link = invitations::invite(&user.email, Role::Viewer, true, &[], None).await?;
     let path = link.strip_prefix("http://localhost").expect("a local address");
     app.post(path)
         .form(json!({ "password": "a-new-password", "password_confirmation": "a-new-password" }))

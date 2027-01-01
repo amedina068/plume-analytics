@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-31
+
+**This version has security corrections. Update as soon as possible.** Version 0.10.1 and earlier have the faults.
+
+Before you update, make a backup. After you update:
+
+1. On the account page, examine the list of API keys. Delete the keys that you do not know. The keys from before this version have no creator, and Plume does not delete them.
+2. On the People page, cancel the open invitations that you do not know.
+3. In the settings of each site, examine the addresses of the email reports and the alerts, and the currency.
+
+If an administrator gets another role, Plume now deletes the API keys of this person. An integration that uses one of these keys stops.
+
+### Security
+
+- The dashboard shows each name that an event can have, also in the data that it already has. Before, one event could stop the dashboard.
+- The API keys and the open invitations of an administrator stop when you delete this person or change the role.
+- A new password stops each link for a new password that Plume sent before.
+- A person who loses the access to a site no longer gets its email reports and alerts. Plume does not change the lists for the people who lost the access before this version.
+- With OpenID Connect, a person with an email that the provider did not confirm must open the link of an administrator invitation to use it.
+- The **Properties** report accepts each name of a property.
+- A backup does not have the sessions. After you restore a backup, a person who logs in with a provider must log in again.
+- The setup creates only one administrator.
+
+### Fixed
+
+- The settings accepted a currency code that does not exist, for example `PES`, and the revenue went away from the dashboard. Plume now refuses this code, and the field has a list of the currencies.
+- The API refused a group such as `{ "any": [...] }` as the value of `filters`, and the documentation did not show that it needed a list. The API now accepts the two forms.
+- A query of the API or of the MCP server by two of `day`, `week` and `month` gave impossible dates, for example `0208-16-01`. It now gets an error.
+
 ## [0.10.1] - 2026-12-30
 
 ### Changed
@@ -265,7 +294,8 @@ The first version.
 - Compressed files and long-term browser caching, with or without a proxy.
 - The Docker image for amd64 and arm64, with automatic HTTPS, and the install script.
 
-[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/amedina068/plume-analytics/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/amedina068/plume-analytics/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/amedina068/plume-analytics/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/amedina068/plume-analytics/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/amedina068/plume-analytics/compare/v0.9.0...v0.9.1

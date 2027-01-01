@@ -6,10 +6,14 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
+use tokio::sync::Mutex;
 
 use super::sites;
 use crate::models::User;
 use crate::models::user::Role;
+
+/// Two requests at the same time must not create two administrators.
+static TURN: Mutex<()> = Mutex::const_new(());
 
 #[laravel::query]
 pub struct Link {
@@ -36,6 +40,7 @@ pub async fn create(Query(link): Query<Link>) -> laravel::Result<Page> {
 }
 
 pub async fn store(auth: Auth<User>, Valid(input): Valid<Owner>) -> laravel::Result<Redirect> {
+    let turn = TURN.lock().await;
     check(&input.token).await?;
     let user = create!(User {
         name: input.email.as_str(),
@@ -45,6 +50,7 @@ pub async fn store(auth: Auth<User>, Valid(input): Valid<Owner>) -> laravel::Res
         all_sites: false
     })
     .await?;
+    drop(turn);
     auth.login(&user).remember(true).await?;
 
     Ok(redirect!(sites::index))

@@ -109,3 +109,35 @@ async fn a_person_without_a_password_login_gets_no_link(app: Application) -> lar
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_new_password_ends_the_link_of_an_old_email(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory().create().await?;
+    app.post("/forgot-password")
+        .form(json!({ "email": user.email }))
+        .await
+        .assert_redirect_to("/forgot-password");
+    let link = sent_link(&mail).await;
+
+    app.put("/account/password")
+        .acting_as(&user)
+        .json(json!({
+            "current_password": "password",
+            "password": "my-new-password",
+            "password_confirmation": "my-new-password",
+        }))
+        .await
+        .assert_redirect();
+    app.post("/reset-password")
+        .form(json!({
+            "token": token(&link),
+            "email": user.email,
+            "password": "password-of-a-thief",
+            "password_confirmation": "password-of-a-thief",
+        }))
+        .await
+        .assert_redirect_contains("/reset-password/");
+
+    Ok(())
+}

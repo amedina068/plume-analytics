@@ -8,7 +8,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
-use super::{sessions, sites};
+use super::{password_resets, sessions, sites};
 use crate::models::User;
 use crate::models::user::Role;
 use crate::{sso, two_factor};
@@ -24,8 +24,21 @@ pub struct Invitation {
     sites: String,
 }
 
-/// Store an invitation and return its link. Only the hash of the token is stored.
-pub async fn invite(email: &str, role: Role, all_sites: bool, sites: &[i64]) -> laravel::Result<String> {
+impl Invitation {
+    pub fn is_for_admin(&self) -> bool {
+        self.role == "admin"
+    }
+}
+
+/// Store an invitation and return its link. Only the hash of the token is stored. The invitation goes away with its
+/// creator.
+pub async fn invite(
+    email: &str,
+    role: Role,
+    all_sites: bool,
+    sites: &[i64],
+    creator: Option<u64>,
+) -> laravel::Result<String> {
     let token = laravel::str::random(40);
     let hash = hash(&token);
     let role = serde_json::to_value(role)?;
@@ -33,11 +46,12 @@ pub async fn invite(email: &str, role: Role, all_sites: bool, sites: &[i64]) -> 
     let sites = serde_json::to_string(sites)?;
     let expires_at = laravel::now().timestamp().as_second() + LIFETIME;
     db::query!(
-        "INSERT INTO invitations (email, role, all_sites, sites, token_hash, expires_at)
-         VALUES ({email}, {role}, {all_sites}, {sites}, {hash}, {expires_at})
+        "INSERT INTO invitations (email, role, all_sites, sites, token_hash, expires_at, created_by)
+         VALUES ({email}, {role}, {all_sites}, {sites}, {hash}, {expires_at}, {creator})
          ON CONFLICT (email) DO UPDATE SET
             role = excluded.role, all_sites = excluded.all_sites, sites = excluded.sites,
-            token_hash = excluded.token_hash, expires_at = excluded.expires_at"
+            token_hash = excluded.token_hash, expires_at = excluded.expires_at,
+            created_by = excluded.created_by"
     )
     .insert()
     .await?;
@@ -107,6 +121,7 @@ pub async fn use_up(invitation: Invitation, password: Password) -> laravel::Resu
             all_sites: invitation.all_sites
         })
         .await?;
+        password_resets::revoke(user.id).await?;
         user
     } else {
         create!(User {

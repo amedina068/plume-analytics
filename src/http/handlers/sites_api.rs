@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 
 use super::invitations;
 use super::stats_api::{error, find, scope};
-use crate::models::api_key::Scope;
+use crate::models::api_key::{self, Scope};
 use crate::models::note::MAX_TEXT;
-use crate::models::site::{is_currency, is_domain, normalize_domain};
+use crate::models::site::{is_domain, is_known_currency, normalize_domain};
 use crate::models::user::Role;
 use crate::models::{Funnel, Goal, Note, Site, User};
 
@@ -130,8 +130,10 @@ pub async fn update(Params(domain): Params<String>, request: Request) -> laravel
     }
     let public = input.public.unwrap_or(site.public);
     let currency = input.currency.unwrap_or_else(|| site.currency.clone());
-    if !is_currency(&currency) {
-        return Ok(refuse("The currency must have three capital letters, for example USD."));
+    if currency != site.currency && !is_known_currency(&currency) {
+        return Ok(refuse(
+            "The currency must be a code of ISO 4217 in capital letters, for example USD.",
+        ));
     }
     update!(site {
         timezone,
@@ -273,7 +275,8 @@ pub async fn invite(Params(domain): Params<String>, request: Request) -> laravel
             "This person has an open invitation. Cancel it on the People page first.",
         ));
     }
-    let link = invitations::invite(&email, input.role, false, &[site.id]).await?;
+    let creator = api_key::creator(request.bearer_token().unwrap_or_default()).await?;
+    let link = invitations::invite(&email, input.role, false, &[site.id], creator).await?;
 
     Ok(Json(json!({ "email": email, "link": link }))
         .with_status(StatusCode::CREATED)

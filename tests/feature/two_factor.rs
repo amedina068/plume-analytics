@@ -125,7 +125,7 @@ async fn a_person_turns_the_second_step_on_and_off(app: Application) -> laravel:
 async fn a_link_for_a_new_password_does_not_skip_the_second_step(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     turn_on(&user).await?;
-    let link = invitations::invite(&user.email, Role::Admin, true, &[]).await?;
+    let link = invitations::invite(&user.email, Role::Admin, true, &[], None).await?;
     let path = link.strip_prefix("http://localhost").expect("a local address");
 
     app.post(path)

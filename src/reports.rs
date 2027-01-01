@@ -2,6 +2,7 @@
 
 use laravel::db;
 use laravel::mail::{self, Mailable};
+use laravel::model::update;
 use laravel::time::ToSpan;
 use laravel::time::civil::{Date, Weekday};
 use serde::Serialize;
@@ -65,6 +66,30 @@ pub fn parse_recipients(text: &str) -> Option<Vec<String>> {
 /// The valid addresses of a stored list. An older version accepted some addresses that are not valid.
 pub fn recipients(text: &str) -> Vec<String> {
     addresses(text).flatten().collect()
+}
+
+/// Remove an address from the lists of the sites that its person cannot open. `None` means that the person has all sites.
+pub async fn forget_recipient(email: &str, allowed: Option<Vec<i64>>) -> laravel::Result<()> {
+    let Some(allowed) = allowed else {
+        return Ok(());
+    };
+    let is_other = |address: &String| !address.eq_ignore_ascii_case(email);
+    for mut site in Site::query().get().await? {
+        let lists = [&site.weekly_to, &site.monthly_to, &site.alert_to].map(|list| recipients(list));
+        if allowed.contains(&site.id) || lists.iter().flatten().all(is_other) {
+            continue;
+        }
+        let [weekly_to, monthly_to, alert_to] =
+            lists.map(|list| list.into_iter().filter(is_other).collect::<Vec<_>>().join(","));
+        update!(site {
+            weekly_to,
+            monthly_to,
+            alert_to
+        })
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// Send each report of today that did not go out yet. The table `sent_reports` prevents a second copy.

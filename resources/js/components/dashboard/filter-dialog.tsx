@@ -68,7 +68,7 @@ export function FilterDialog({ site, view, change, filter, onClose }: Props) {
         apply(operator, typed.map(code));
     }
 
-    const custom = filter && !(filter[0] in DIMENSIONS) ? [filter[0]] : [];
+    const custom = filter && !Object.hasOwn(DIMENSIONS, filter[0]) ? [filter[0]] : [];
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>

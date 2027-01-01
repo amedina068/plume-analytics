@@ -113,7 +113,7 @@ export default function People({ people, sites, invited, me, two_factor, two_fac
                                             <ConfirmButton
                                                 name={person.email}
                                                 title={`Delete ${person.email}?`}
-                                                description="The person loses access at once. The sites and their data do not change."
+                                                description="The person loses access at once, and the API keys and the open invitations that this person created stop. The email reports to this person stop too. The sites and their data do not change."
                                                 action="Delete the person"
                                                 url={`/people/${person.id}`}
                                             />
@@ -304,6 +304,11 @@ function AccessForm({ sites, person, onDone }: { sites: SiteName[]; person?: Per
                     {ROLES[data.role][1]}
                 </p>
             </div>
+            {person?.role === 'admin' && data.role !== 'admin' && (
+                <p role="status" className="text-sm">
+                    The API keys and the open invitations that this person created stop.
+                </p>
+            )}
             {data.role !== 'admin' && (
                 <fieldset className="grid gap-1 text-sm">
                     <legend className="mb-1.5 font-medium">Sites</legend>

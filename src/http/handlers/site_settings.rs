@@ -5,7 +5,7 @@ use laravel::time::tz::TimeZone;
 use laravel::validation::invalid;
 
 use crate::ingest::{exclude, rejected};
-use crate::models::site::is_currency;
+use crate::models::site::is_known_currency;
 use crate::models::{Funnel, Goal, Segment, ShareLink, Site};
 use crate::reports;
 
@@ -94,8 +94,9 @@ pub async fn update(mut site: Site, Valid(input): Valid<Settings>) -> laravel::R
     let currency = input
         .currency
         .map_or_else(|| site.currency.clone(), |code| code.trim().to_uppercase());
-    if !is_currency(&currency) {
-        invalid!(currency => "Enter the three letters of a currency, for example USD.");
+    // A site can have another code from before this check, and the person must be able to save the other fields.
+    if currency != site.currency && !is_known_currency(&currency) {
+        invalid!(currency => "This currency code does not exist. Use for example USD, EUR or MXN.");
     }
     update!(site {
         timezone: input.timezone,

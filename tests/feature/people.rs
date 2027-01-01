@@ -1,4 +1,5 @@
 use app::http::handlers::invitations;
+use app::models::api_key::{self, Scope};
 use app::models::user::Role;
 use app::models::{Site, User};
 use laravel::db;
@@ -15,7 +16,7 @@ async fn an_invited_person_sees_only_the_selected_sites(app: Application) -> lar
         .json(json!({ "email": "Ben@Example.com", "role": "viewer", "sites": [] }))
         .await
         .assert_invalid(&["sites"]);
-    let link = invitations::invite("ben@example.com", Role::Viewer, false, &[mine.id]).await?;
+    let link = invitations::invite("ben@example.com", Role::Viewer, false, &[mine.id], None).await?;
     let path = link
         .strip_prefix("http://localhost")
         .expect("a local address")
@@ -155,7 +156,7 @@ async fn each_role_has_its_limits(app: Application) -> laravel::Result<()> {
 async fn a_change_of_access_ends_the_open_invitation(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     let ben = User::factory().role(Role::Editor).create().await?;
-    let link = invitations::invite(&ben.email, Role::Admin, true, &[]).await?;
+    let link = invitations::invite(&ben.email, Role::Admin, true, &[], None).await?;
     let path = link.strip_prefix("http://localhost").expect("a local address");
 
     app.get(path).await.assert_ok();
@@ -228,7 +229,7 @@ async fn a_guest_does_not_get_the_segments(app: Application) -> laravel::Result<
 #[laravel::test]
 async fn a_new_password_ends_the_open_link(app: Application) -> laravel::Result<()> {
     let ben = User::factory().role(Role::Editor).create().await?;
-    let link = invitations::invite(&ben.email, Role::Editor, true, &[]).await?;
+    let link = invitations::invite(&ben.email, Role::Editor, true, &[], None).await?;
     let path = link.strip_prefix("http://localhost").expect("a local address");
 
     let form = json!({
@@ -259,6 +260,111 @@ async fn one_client_cannot_try_many_accounts(app: Application) -> laravel::Resul
         assert_ne!(attempt(index).await, 429);
     }
     assert_eq!(attempt(20).await, 429);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_api_keys_of_an_administrator_end_with_the_access(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let (ana, ben) = (User::factory().create().await?, User::factory().create().await?);
+    for person in [&admin, &ana, &ben] {
+        app.post("/account/keys")
+            .acting_as(person)
+            .form(json!({ "name": person.email, "manage": true }))
+            .await
+            .assert_redirect();
+    }
+    api_key::create("server", Scope::AllSites).await?;
+    let names = async || -> laravel::Result<Vec<(String,)>> {
+        db::query!("SELECT name FROM api_keys ORDER BY id").select_as().await
+    };
+    assert_eq!(names().await?.len(), 4);
+
+    app.delete(format!("/people/{}", ana.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    app.put(format!("/people/{}", ben.id))
+        .acting_as(&admin)
+        .json(json!({ "role": "viewer", "all_sites": true }))
+        .await
+        .assert_redirect();
+    // The other administrators and the server keep their keys.
+    assert_eq!(names().await?, [(admin.email.clone(),), ("server".to_owned(),)]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_open_invitations_of_an_administrator_end_with_the_access(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let (ana, ben) = (User::factory().create().await?, User::factory().create().await?);
+    for person in [&admin, &ana, &ben] {
+        app.post("/people")
+            .acting_as(person)
+            .json(json!({ "email": format!("friend-of-{}", person.email), "role": "admin" }))
+            .await
+            .assert_redirect();
+    }
+    // An invitation through the API belongs to the creator of the key.
+    let site = Site::factory().create().await?;
+    let key = api_key::store("ana", Scope::AllSites, true, Some(ana.id)).await?;
+    app.post(format!("/api/v1/sites/{}/invitations", site.domain))
+        .token(&key)
+        .json(json!({ "email": "friend@example.com", "role": "editor" }))
+        .await
+        .assert_successful();
+    let emails =
+        async || -> laravel::Result<Vec<(String,)>> { db::query!("SELECT email FROM invitations").select_as().await };
+    assert_eq!(emails().await?.len(), 4);
+
+    app.delete(format!("/people/{}", ana.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    app.put(format!("/people/{}", ben.id))
+        .acting_as(&admin)
+        .json(json!({ "role": "viewer", "all_sites": true }))
+        .await
+        .assert_redirect();
+    assert_eq!(emails().await?, [(format!("friend-of-{}", admin.email),)]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_person_with_no_access_gets_no_more_emails(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let ben = User::factory().role(Role::Editor).create().await?;
+    let (first, second) = (Site::factory().create().await?, Site::factory().create().await?);
+    let list = format!("ana@example.test,{}", ben.email);
+    for mut site in [first.clone(), second.clone()] {
+        laravel::model::update!(site {
+            weekly_to: list.as_str(),
+            monthly_to: list.as_str(),
+            alert_to: list.as_str()
+        })
+        .await?;
+    }
+    let lists = async |site: &Site| -> laravel::Result<[String; 3]> {
+        let site = Site::find_or_fail(site.id).await?;
+        Ok([site.weekly_to, site.monthly_to, site.alert_to])
+    };
+
+    app.put(format!("/people/{}", ben.id))
+        .acting_as(&admin)
+        .json(json!({ "role": "viewer", "sites": [first.id] }))
+        .await
+        .assert_redirect();
+    assert_eq!(lists(&first).await?, [list.as_str(); 3]);
+    assert_eq!(lists(&second).await?, ["ana@example.test"; 3]);
+
+    app.delete(format!("/people/{}", ben.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert_eq!(lists(&first).await?, ["ana@example.test"; 3]);
 
     Ok(())
 }

@@ -82,3 +82,21 @@ export function TimezoneField(props: Omit<Props, 'label' | 'list'>) {
         </>
     );
 }
+
+const currencies = new Intl.DisplayNames(['en'], { type: 'currency' });
+
+/** A field for the code of a currency. The list also finds a code by the name of the currency. */
+export function CurrencyField(props: Omit<Props, 'label' | 'list'>) {
+    return (
+        <>
+            <Field label="Currency" list="currencies" autoComplete="off" maxLength={3} {...props} />
+            <datalist id="currencies">
+                {Intl.supportedValuesOf('currency').map((code) => (
+                    <option key={code} value={code}>
+                        {currencies.of(code)}
+                    </option>
+                ))}
+            </datalist>
+        </>
+    );
+}
